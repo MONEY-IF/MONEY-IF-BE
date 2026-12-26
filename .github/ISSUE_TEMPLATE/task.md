@@ -1,5 +1,5 @@
 ---
-name: 작업
+name: 작업 이슈
 about: 기능, 버그, 설정 작업
 title: "[feat] "
 ---
