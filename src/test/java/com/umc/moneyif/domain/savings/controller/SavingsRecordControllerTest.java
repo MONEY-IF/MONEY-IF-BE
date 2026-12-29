@@ -3,12 +3,14 @@ package com.umc.moneyif.domain.savings.controller;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.umc.moneyif.domain.savings.dto.SavingsRecordCreateResponse;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordPreviewResponse;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordRequest;
 import com.umc.moneyif.domain.savings.service.SavingsRecordService;
@@ -90,6 +92,66 @@ class SavingsRecordControllerTest {
                 .thenThrow(new BaseException(ErrorResponseCode.UNAUTHORIZED_REQUEST));
 
         mvc.perform(post("/api/savings/records/preview")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"amount":100000,"savedOn":"2026-12-28"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("GLOBAL_401"));
+    }
+
+    @Test
+    void returnsCreatedRecordAndRewardFieldsWithHttp201() throws Exception {
+        when(service.create(eq(1L), any())).thenReturn(new SavingsRecordCreateResponse(
+                100L, 10L, 100000L, LocalDate.of(2026, 12, 28), 100000L,
+                new BigDecimal("33.33"), 20, 0, 20L, false));
+
+        mvc.perform(post("/api/savings/records")
+                        .requestAttr("memberId", 1L)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"amount":100000,"savedOn":"2026-12-28"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.isSuccess").value(true))
+                .andExpect(jsonPath("$.code").value("GLOBAL_201"))
+                .andExpect(jsonPath("$.httpStatus").value(201))
+                .andExpect(jsonPath("$.message").value("생성에 성공하였습니다."))
+                .andExpect(jsonPath("$.data.recordId").value(100))
+                .andExpect(jsonPath("$.data.periodId").value(10))
+                .andExpect(jsonPath("$.data.amount").value(100000))
+                .andExpect(jsonPath("$.data.savedOn").value("2026-12-28"))
+                .andExpect(jsonPath("$.data.savedAmount").value(100000))
+                .andExpect(jsonPath("$.data.achievementRate").value(33.33))
+                .andExpect(jsonPath("$.data.milestoneRewardAcorn").value(20))
+                .andExpect(jsonPath("$.data.guideRewardAcorn").value(0))
+                .andExpect(jsonPath("$.data.acornBalance").value(20))
+                .andExpect(jsonPath("$.data.guideCompleted").value(false))
+                .andExpect(jsonPath("$.data.weeklyRewardAcorn").doesNotExist());
+
+        verify(service).create(1L, new SavingsRecordRequest(100000L, LocalDate.of(2026, 12, 28)));
+        verify(service, never()).preview(any(), any());
+    }
+
+    @Test
+    void rejectsInvalidRegistrationBeforeCallingService() throws Exception {
+        mvc.perform(post("/api/savings/records")
+                        .requestAttr("memberId", 1L)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"amount":0,"savedOn":"2026-12-28"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verify(service, never()).create(any(), any());
+    }
+
+    @Test
+    void registrationWithoutMemberAttributeReturnsUnauthorized() throws Exception {
+        when(service.create(eq(null), any()))
+                .thenThrow(new BaseException(ErrorResponseCode.UNAUTHORIZED_REQUEST));
+
+        mvc.perform(post("/api/savings/records")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"amount":100000,"savedOn":"2026-12-28"}
