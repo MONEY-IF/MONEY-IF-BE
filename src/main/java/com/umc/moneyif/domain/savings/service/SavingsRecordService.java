@@ -13,6 +13,7 @@ import com.umc.moneyif.domain.reward.entity.RewardType;
 import com.umc.moneyif.domain.reward.repository.AcornTransactionRepository;
 import com.umc.moneyif.domain.reward.repository.RewardGrantRepository;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordCreateResponse;
+import com.umc.moneyif.domain.savings.dto.SavingsRecordCancelResponse;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordPreviewResponse;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordRequest;
 import com.umc.moneyif.domain.savings.entity.SavingsPeriod;
@@ -125,6 +126,43 @@ public class SavingsRecordService {
                 record.getAmount(), record.getSavedOn(), calculation.savedAmountAfter(),
                 calculation.achievementRateAfter(), calculation.expectedRewardAcorn(),
                 guideRewardAcorn, moa.getAcornBalance(), guide.isCompleted());
+    }
+
+    @Transactional
+    public SavingsRecordCancelResponse cancel(Long memberId, Long recordId) {
+        if (memberId == null) {
+            throw new BaseException(ErrorResponseCode.UNAUTHORIZED_REQUEST);
+        }
+        if (recordId == null || recordId < 1) {
+            throw new BaseException(ErrorResponseCode.BAD_REQUEST_ERROR);
+        }
+        memberRepository.findByMemberIdForUpdate(memberId)
+                .orElseThrow(() -> new BaseException(ErrorResponseCode.UNAUTHORIZED_REQUEST));
+        SavingsRecord record = recordRepository.findById(recordId)
+                .orElseThrow(() -> new BaseException(ErrorResponseCode.BAD_REQUEST_ERROR));
+        SavingsPeriod period = record.getSavingsPeriod();
+        if (!memberId.equals(period.getMember().getMemberId())) {
+            throw new BaseException(ErrorResponseCode.ACCESS_DENIED_REQUEST);
+        }
+        Long periodId = period.getSavingsPeriodId();
+        if (settlementRepository.existsBySavingsPeriod_SavingsPeriodId(periodId)) {
+            throw new BaseException(SavingsErrorCode.PERIOD_ALREADY_SETTLED);
+        }
+        SavingsRecord latest = recordRepository
+                .findFirstBySavingsPeriod_Member_MemberIdOrderByCreatedAtDescSavingsRecordIdDesc(memberId)
+                .orElseThrow(() -> new BaseException(ErrorResponseCode.BAD_REQUEST_ERROR));
+        if (!recordId.equals(latest.getSavingsRecordId())) {
+            throw new BaseException(ErrorResponseCode.BAD_REQUEST_ERROR);
+        }
+        Moa moa = moaRepository.findByMember_MemberId(memberId)
+                .orElseThrow(() -> new BaseException(ErrorResponseCode.SERVER_ERROR));
+
+        // 보상·가이드 이력은 유지하고, 삭제가 반영된 합계만 다시 조회한다.
+        recordRepository.delete(record);
+        recordRepository.flush();
+        long savedAmount = recordRepository.sumAmountByPeriodId(periodId);
+        return new SavingsRecordCancelResponse(recordId, periodId, savedAmount,
+                calculator.achievementRate(period, savedAmount), moa.getAcornBalance());
     }
 
     private void payReward(RewardGrant reward, Moa moa) {

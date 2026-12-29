@@ -60,16 +60,19 @@ public class SavingsRecordCalculator {
             }
         }
         return new Calculation(savedAfter,
-                achievementRate(savedBefore, period.getTargetAmount()),
-                achievementRate(savedAfter, period.getTargetAmount()),
+                achievementRate(period, savedBefore),
+                achievementRate(period, savedAfter),
                 expectedRewardAcorn, amountToNextReward, List.copyOf(milestoneRewards));
     }
 
     // 화면에 표시할 값만 소수 둘째 자리로 반올림하고 최대 100.00%로 제한한다.
-    private BigDecimal achievementRate(long savedAmount, long targetAmount) {
+    public BigDecimal achievementRate(SavingsPeriod period, long savedAmount) {
+        if (period.isRest()) {
+            return null;
+        }
         return BigDecimal.valueOf(savedAmount)
                 .multiply(HUNDRED)
-                .divide(BigDecimal.valueOf(targetAmount), 2, RoundingMode.HALF_UP)
+                .divide(BigDecimal.valueOf(period.getTargetAmount()), 2, RoundingMode.HALF_UP)
                 .min(HUNDRED);
     }
 

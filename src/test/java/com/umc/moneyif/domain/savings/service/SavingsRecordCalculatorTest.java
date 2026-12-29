@@ -125,6 +125,19 @@ class SavingsRecordCalculatorTest {
         assertEquals(ErrorResponseCode.BAD_REQUEST_ERROR, exception.getBaseResponseCode());
     }
 
+    @Test
+    void calculatesRateFromRemainingAmountWithoutCalculatingRewards() {
+        assertEquals(new BigDecimal("25.00"),
+                calculator.achievementRate(period(300000L, false), 75000L));
+        assertEquals(new BigDecimal("100.00"),
+                calculator.achievementRate(period(300000L, false), 400000L));
+    }
+
+    @Test
+    void restPeriodRateIsNullWhenRecalculatingAfterCancellation() {
+        assertNull(calculator.achievementRate(period(0L, true), 75000L));
+    }
+
     private SavingsPeriod period(long target, boolean rest) {
         return SavingsPeriod.builder().targetAmount(target).rest(rest).build();
     }
