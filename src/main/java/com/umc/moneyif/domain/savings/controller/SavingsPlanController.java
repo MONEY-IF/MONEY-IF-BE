@@ -28,15 +28,17 @@ public class SavingsPlanController {
     private final SavingsPlanService savingsPlanService;
 
     @PostMapping("/plan")
-    @Operation(summary = "저축 설정 등록", description = "저축 설정과 첫 저축 기간을 생성합니다. 첫 기간도 목표 전액을 적용합니다.")
+    @Operation(summary = "저축 설정 등록",
+            description = "저축 설정과 첫 저축 기간을 생성합니다. 첫 기간도 목표 전액을 적용하며, 이미 설정이 있으면 409를 반환합니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "저축 설정 및 첫 기간 생성 성공"),
-            @ApiResponse(responseCode = "400", description = "입력값 오류 또는 저축 설정 중복"),
+            @ApiResponse(responseCode = "400", description = "입력값 오류"),
             @ApiResponse(responseCode = "401", description = "인증된 회원 정보 없음"),
+            @ApiResponse(responseCode = "409", description = "저축 설정 중복 (SAVINGS_409_1)"),
             @ApiResponse(responseCode = "500", description = "서버 내부 오류")
     })
     public ResponseEntity<SuccessResponse<SavingsPlanCreateResponse>> create(
-            // TODO: JWT 구현 후 로그인 회원 ID를 받는 방식으로 교체함
+            // TODO: JWT 인증 연동 시 로그인 회원 ID 전달 방식에 맞춰 변경한다.
             @Parameter(hidden = true)
             @RequestAttribute(name = "memberId", required = false) Long memberId,
             @Valid @RequestBody SavingsPlanCreateRequest request) {
