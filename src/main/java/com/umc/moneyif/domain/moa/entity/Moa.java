@@ -6,6 +6,8 @@ import com.umc.moneyif.global.exception.BaseException;
 import com.umc.moneyif.global.response.code.ErrorResponseCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -19,6 +21,8 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Getter
 @Entity
@@ -39,8 +43,10 @@ public class Moa extends BaseEntity {
     @Column(name = "total_experience", nullable = false, precision = 15, scale = 2)
     private BigDecimal totalExperience;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "status", nullable = false, length = 20)
-    private String status;
+    private MoaStatus status;
 
     @Column(name = "acorn_balance", nullable = false)
     private Long acornBalance;
@@ -49,7 +55,7 @@ public class Moa extends BaseEntity {
     private LocalDateTime lastHomeVisitedAt;
 
     @Builder
-    public Moa(Member member, BigDecimal totalExperience, String status,
+    public Moa(Member member, BigDecimal totalExperience, MoaStatus status,
             Long acornBalance, LocalDateTime lastHomeVisitedAt) {
         this.member = member;
         this.totalExperience = totalExperience;

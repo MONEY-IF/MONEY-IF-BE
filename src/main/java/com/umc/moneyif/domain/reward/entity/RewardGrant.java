@@ -5,6 +5,8 @@ import com.umc.moneyif.domain.savings.entity.SavingsPeriod;
 import com.umc.moneyif.domain.savings.entity.SavingsSettlement;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -23,7 +25,6 @@ import org.hibernate.type.SqlTypes;
 
 @Getter
 @Entity
-// 같은 기간·같은 구간의 중복 지급을 DB에서도 차단한다.
 @Table(name = "reward_grant", uniqueConstraints = {
         @UniqueConstraint(name = "uk_reward_grant_period_milestone",
                 columnNames = {"savings_period_id", "milestone_percent"})
@@ -40,8 +41,10 @@ public class RewardGrant {
     @JoinColumn(name = "member_id", nullable = false)
     private Member member;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "reward_type", nullable = false, length = 30)
-    private String rewardType;
+    private RewardType rewardType;
 
     // 정산 보상에서만 연결하며 구간 보상·시작 가이드 보상에서는 비워 둔다.
     @ManyToOne(fetch = FetchType.LAZY)
@@ -64,7 +67,7 @@ public class RewardGrant {
     private Integer milestonePercent;
 
     @Builder
-    public RewardGrant(Member member, String rewardType, SavingsSettlement savingsSettlement,
+    public RewardGrant(Member member, RewardType rewardType, SavingsSettlement savingsSettlement,
             Long acornAmount,
             LocalDateTime grantedAt, SavingsPeriod savingsPeriod,
             Integer milestonePercent) {

@@ -1,7 +1,10 @@
 package com.umc.moneyif.domain.savings.entity;
 
+import com.umc.moneyif.domain.moa.entity.MoaStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -15,6 +18,8 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Getter
 @Entity
@@ -43,11 +48,15 @@ public class SavingsSettlement {
     @Column(name = "experience_amount", nullable = false, precision = 7, scale = 2)
     private BigDecimal experienceAmount;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "status_before", nullable = false, length = 20)
-    private String statusBefore;
+    private MoaStatus statusBefore;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "status_after", nullable = false, length = 20)
-    private String statusAfter;
+    private MoaStatus statusAfter;
 
     @Column(name = "settled_at", nullable = false)
     private LocalDateTime settledAt;
@@ -55,7 +64,7 @@ public class SavingsSettlement {
     @Builder
     public SavingsSettlement(SavingsPeriod savingsPeriod, Long targetAmount, Long savedAmount,
             BigDecimal achievementRate, BigDecimal experienceAmount,
-            String statusBefore, String statusAfter, LocalDateTime settledAt) {
+            MoaStatus statusBefore, MoaStatus statusAfter, LocalDateTime settledAt) {
         this.savingsPeriod = savingsPeriod;
         this.targetAmount = targetAmount;
         this.savedAmount = savedAmount;

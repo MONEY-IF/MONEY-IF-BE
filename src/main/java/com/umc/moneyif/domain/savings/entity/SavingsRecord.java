@@ -3,6 +3,8 @@ package com.umc.moneyif.domain.savings.entity;
 import com.umc.moneyif.global.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -15,6 +17,8 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Getter
 @Entity
@@ -38,12 +42,14 @@ public class SavingsRecord extends BaseEntity {
     @Column(name = "saved_on", nullable = false)
     private LocalDate savedOn;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "source_type", nullable = false, length = 20)
-    private String sourceType;
+    private SavingsRecordSourceType sourceType;
 
     @Builder
     public SavingsRecord(SavingsPeriod savingsPeriod, Long amount,
-            LocalDate savedOn, String sourceType) {
+            LocalDate savedOn, SavingsRecordSourceType sourceType) {
         this.savingsPeriod = savingsPeriod;
         this.amount = amount;
         this.savedOn = savedOn;

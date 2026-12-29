@@ -18,7 +18,7 @@ class MoaTest {
 
         assertEquals(110L, moa.getAcornBalance());
         assertEquals(new BigDecimal("150.00"), moa.getTotalExperience());
-        assertEquals("HEALTHY", moa.getStatus());
+        assertEquals(MoaStatus.HEALTHY, moa.getStatus());
     }
 
     @Test
@@ -44,7 +44,7 @@ class MoaTest {
     private Moa moa(long balance) {
         return Moa.builder()
                 .totalExperience(new BigDecimal("150.00"))
-                .status("HEALTHY")
+                .status(MoaStatus.HEALTHY)
                 .acornBalance(balance)
                 .build();
     }
