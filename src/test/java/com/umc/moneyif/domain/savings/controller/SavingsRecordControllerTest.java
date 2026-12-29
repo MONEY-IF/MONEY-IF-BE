@@ -7,13 +7,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.umc.moneyif.domain.savings.dto.SavingsRecordCreateResponse;
+import com.umc.moneyif.domain.savings.dto.SavingsRecordCancelResponse;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordPreviewResponse;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordRequest;
 import com.umc.moneyif.domain.savings.service.SavingsRecordService;
+import com.umc.moneyif.domain.savings.exception.SavingsErrorCode;
 import com.umc.moneyif.global.exception.BaseException;
 import com.umc.moneyif.global.exception.GlobalExceptionHandler;
 import com.umc.moneyif.global.response.code.ErrorResponseCode;
@@ -158,5 +161,65 @@ class SavingsRecordControllerTest {
                                 """))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("GLOBAL_401"));
+    }
+
+    @Test
+    void cancelsRecordAndReturnsHttp200WithBalanceUnchanged() throws Exception {
+        when(service.cancel(1L, 100L)).thenReturn(new SavingsRecordCancelResponse(
+                100L, 10L, 0L, new BigDecimal("0.00"), 20L));
+
+        mvc.perform(delete("/api/savings/records/100").requestAttr("memberId", 1L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true))
+                .andExpect(jsonPath("$.code").value("GLOBAL_200"))
+                .andExpect(jsonPath("$.httpStatus").value(200))
+                .andExpect(jsonPath("$.message").value("호출에 성공하였습니다."))
+                .andExpect(jsonPath("$.data.recordId").value(100))
+                .andExpect(jsonPath("$.data.periodId").value(10))
+                .andExpect(jsonPath("$.data.savedAmount").value(0))
+                .andExpect(jsonPath("$.data.achievementRate").value(0.00))
+                .andExpect(jsonPath("$.data.acornBalance").value(20));
+
+        verify(service).cancel(1L, 100L);
+    }
+
+    @Test
+    void rejectsInvalidCancellationPathBeforeCallingService() throws Exception {
+        mvc.perform(delete("/api/savings/records/0").requestAttr("memberId", 1L))
+                .andExpect(status().isBadRequest());
+        mvc.perform(delete("/api/savings/records/abc").requestAttr("memberId", 1L))
+                .andExpect(status().isBadRequest());
+
+        verify(service, never()).cancel(any(), any());
+    }
+
+    @Test
+    void cancellationWithoutMemberAttributeReturnsUnauthorized() throws Exception {
+        when(service.cancel(null, 100L))
+                .thenThrow(new BaseException(ErrorResponseCode.UNAUTHORIZED_REQUEST));
+
+        mvc.perform(delete("/api/savings/records/100"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("GLOBAL_401"));
+    }
+
+    @Test
+    void cancellingOtherMembersRecordReturnsForbidden() throws Exception {
+        when(service.cancel(1L, 100L))
+                .thenThrow(new BaseException(ErrorResponseCode.ACCESS_DENIED_REQUEST));
+
+        mvc.perform(delete("/api/savings/records/100").requestAttr("memberId", 1L))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("GLOBAL_403"));
+    }
+
+    @Test
+    void settledPeriodCancellationReturnsDomainError() throws Exception {
+        when(service.cancel(1L, 100L))
+                .thenThrow(new BaseException(SavingsErrorCode.PERIOD_ALREADY_SETTLED));
+
+        mvc.perform(delete("/api/savings/records/100").requestAttr("memberId", 1L))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("SAVINGS_400_1"));
     }
 }

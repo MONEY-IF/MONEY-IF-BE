@@ -1,6 +1,7 @@
 package com.umc.moneyif.domain.savings.controller;
 
 import com.umc.moneyif.domain.savings.dto.SavingsRecordCreateResponse;
+import com.umc.moneyif.domain.savings.dto.SavingsRecordCancelResponse;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordPreviewResponse;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordRequest;
 import com.umc.moneyif.domain.savings.service.SavingsRecordService;
@@ -11,9 +12,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -61,5 +65,23 @@ public class SavingsRecordController {
             @Valid @RequestBody SavingsRecordRequest request) {
         SavingsRecordCreateResponse response = savingsRecordService.create(memberId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(SuccessResponse.created(response));
+    }
+
+    @DeleteMapping("/{recordId}")
+    @Operation(summary = "방금 저축 기록 취소",
+            description = "본인의 최근 등록 기록만 취소합니다. 시간 제한은 없으며 정산 완료 기간은 취소할 수 없습니다. 지급한 보상과 가이드 완료 이력은 유지합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "저축 기록 취소 및 합계·지킴률 갱신 성공"),
+            @ApiResponse(responseCode = "400", description = "기록 ID 오류, 기록 없음 또는 취소 불가능한 기록"),
+            @ApiResponse(responseCode = "401", description = "인증된 회원 정보 없음"),
+            @ApiResponse(responseCode = "403", description = "다른 회원의 기록 접근"),
+            @ApiResponse(responseCode = "500", description = "서버 내부 오류")
+    })
+    public ResponseEntity<SuccessResponse<SavingsRecordCancelResponse>> cancel(
+            @Parameter(hidden = true)
+            @RequestAttribute(name = "memberId", required = false) Long memberId,
+            @PathVariable("recordId") @Min(value = 1, message = "기록 ID는 1 이상이어야 합니다.") Long recordId) {
+        SavingsRecordCancelResponse response = savingsRecordService.cancel(memberId, recordId);
+        return ResponseEntity.ok(SuccessResponse.from(response));
     }
 }
