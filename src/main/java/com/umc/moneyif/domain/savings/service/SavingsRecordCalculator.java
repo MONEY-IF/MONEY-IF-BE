@@ -5,6 +5,7 @@ import com.umc.moneyif.global.exception.BaseException;
 import com.umc.moneyif.global.response.code.ErrorResponseCode;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,11 +38,12 @@ public class SavingsRecordCalculator {
         }
         // 쉬는 기간도 저축 합계는 계산하지만 지킴률과 보상은 계산하지 않는다.
         if (period.isRest()) {
-            return new Calculation(savedAfter, null, null, 0, null);
+            return new Calculation(savedAfter, null, null, 0, null, List.of());
         }
 
         int expectedRewardAcorn = 0;
         Long amountToNextReward = null;
+        List<MilestoneReward> milestoneRewards = new ArrayList<>();
         for (int milestone : MILESTONES) {
             if (grantedMilestones.contains(milestone)) {
                 // 기록 취소로 저축 합계가 줄었더라도 이미 받은 구간은 다시 지급하지 않는다.
@@ -51,6 +53,7 @@ public class SavingsRecordCalculator {
             if (savedAfter >= threshold) {
                 // 한 번의 입력으로 여러 구간을 달성하면 미지급 구간 보상을 모두 합산한다.
                 expectedRewardAcorn += acornsPerMilestone;
+                milestoneRewards.add(new MilestoneReward(milestone, acornsPerMilestone));
             } else if (amountToNextReward == null) {
                 // 이번 입력으로 달성한 구간을 제외하고, 아직 도달하지 못한 첫 미지급 구간이다.
                 amountToNextReward = threshold - savedAfter;
@@ -59,7 +62,7 @@ public class SavingsRecordCalculator {
         return new Calculation(savedAfter,
                 achievementRate(savedBefore, period.getTargetAmount()),
                 achievementRate(savedAfter, period.getTargetAmount()),
-                expectedRewardAcorn, amountToNextReward);
+                expectedRewardAcorn, amountToNextReward, List.copyOf(milestoneRewards));
     }
 
     // 화면에 표시할 값만 소수 둘째 자리로 반올림하고 최대 100.00%로 제한한다.
@@ -84,7 +87,11 @@ public class SavingsRecordCalculator {
         BigDecimal achievementRateBefore,
         BigDecimal achievementRateAfter,
         int expectedRewardAcorn,
-        Long amountToNextReward
+        Long amountToNextReward,
+        List<MilestoneReward> milestoneRewards
     ) {
+    }
+
+    public record MilestoneReward(int milestonePercent, int acornAmount) {
     }
 }

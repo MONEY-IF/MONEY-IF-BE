@@ -10,7 +10,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.umc.moneyif.domain.guide.repository.GuideProgressRepository;
 import com.umc.moneyif.domain.member.entity.Member;
+import com.umc.moneyif.domain.moa.repository.MoaRepository;
+import com.umc.moneyif.domain.reward.repository.AcornTransactionRepository;
 import com.umc.moneyif.domain.member.repository.MemberRepository;
 import com.umc.moneyif.domain.reward.repository.RewardGrantRepository;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordPreviewResponse;
@@ -43,6 +46,9 @@ class SavingsRecordServiceTest {
     private final SavingsRecordRepository records = mock(SavingsRecordRepository.class);
     private final SavingsSettlementRepository settlements = mock(SavingsSettlementRepository.class);
     private final RewardGrantRepository rewards = mock(RewardGrantRepository.class);
+    private final MoaRepository moas = mock(MoaRepository.class);
+    private final GuideProgressRepository guides = mock(GuideProgressRepository.class);
+    private final AcornTransactionRepository transactions = mock(AcornTransactionRepository.class);
     private final LocalDate today = LocalDate.of(2026, 12, 29);
     private SavingsRecordService service;
 
@@ -50,7 +56,7 @@ class SavingsRecordServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-12-28T15:30:00Z"), ZoneId.of("Asia/Seoul"));
         service = new SavingsRecordService(members, plans, periods, records, settlements,
-                rewards, new SavingsRecordCalculator(20), clock);
+                rewards, moas, guides, transactions, new SavingsRecordCalculator(20), clock);
         Member member = Member.createLocal("preview@example.com", "test-hash", "preview");
         ReflectionTestUtils.setField(member, "createdAt", LocalDateTime.of(2026, 12, 29, 0, 0));
         when(members.findByMemberId(1L)).thenReturn(Optional.of(member));
@@ -75,6 +81,7 @@ class SavingsRecordServiceTest {
         verify(records, never()).save(any());
         verify(rewards, never()).save(any());
         verify(periods, never()).save(any());
+        verifyNoInteractions(moas, guides, transactions);
     }
 
     @Test

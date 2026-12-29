@@ -1,10 +1,23 @@
 package com.umc.moneyif.domain.savings.service;
 
+import com.umc.moneyif.domain.guide.entity.GuideProgress;
+import com.umc.moneyif.domain.guide.repository.GuideProgressRepository;
+import com.umc.moneyif.domain.member.entity.Member;
 import com.umc.moneyif.domain.member.repository.MemberRepository;
+import com.umc.moneyif.domain.moa.entity.Moa;
+import com.umc.moneyif.domain.moa.repository.MoaRepository;
+import com.umc.moneyif.domain.reward.entity.AcornTransaction;
+import com.umc.moneyif.domain.reward.entity.AcornTransactionType;
+import com.umc.moneyif.domain.reward.entity.RewardGrant;
+import com.umc.moneyif.domain.reward.entity.RewardType;
+import com.umc.moneyif.domain.reward.repository.AcornTransactionRepository;
 import com.umc.moneyif.domain.reward.repository.RewardGrantRepository;
+import com.umc.moneyif.domain.savings.dto.SavingsRecordCreateResponse;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordPreviewResponse;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordRequest;
 import com.umc.moneyif.domain.savings.entity.SavingsPeriod;
+import com.umc.moneyif.domain.savings.entity.SavingsRecord;
+import com.umc.moneyif.domain.savings.entity.SavingsRecordSourceType;
 import com.umc.moneyif.domain.savings.exception.SavingsErrorCode;
 import com.umc.moneyif.domain.savings.repository.SavingsPeriodRepository;
 import com.umc.moneyif.domain.savings.repository.SavingsPlanRepository;
@@ -14,6 +27,7 @@ import com.umc.moneyif.global.exception.BaseException;
 import com.umc.moneyif.global.response.code.ErrorResponseCode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -23,12 +37,17 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class SavingsRecordService {
 
+    private static final int GUIDE_REWARD_ACORN = 20;
+
     private final MemberRepository memberRepository;
     private final SavingsPlanRepository planRepository;
     private final SavingsPeriodRepository periodRepository;
     private final SavingsRecordRepository recordRepository;
     private final SavingsSettlementRepository settlementRepository;
     private final RewardGrantRepository rewardGrantRepository;
+    private final MoaRepository moaRepository;
+    private final GuideProgressRepository guideProgressRepository;
+    private final AcornTransactionRepository acornTransactionRepository;
     private final SavingsRecordCalculator calculator;
     private final Clock clock;
 
@@ -38,6 +57,89 @@ public class SavingsRecordService {
         if (memberId == null || memberRepository.findByMemberId(memberId).isEmpty()) {
             throw new BaseException(ErrorResponseCode.UNAUTHORIZED_REQUEST);
         }
+        SavingsPeriod period = findRecordablePeriod(memberId, request);
+        Long periodId = period.getSavingsPeriodId();
+        long savedBefore = recordRepository.sumAmountByPeriodId(periodId);
+        Set<Integer> grantedMilestones = rewardGrantRepository.findGrantedMilestones(periodId);
+        SavingsRecordCalculator.Calculation calculation = calculator.calculate(
+                period, savedBefore, request.amount(), grantedMilestones);
+        return new SavingsRecordPreviewResponse(periodId,
+                period.getPeriodStartDate(), period.getPeriodEndDate(), period.getTargetAmount(),
+                savedBefore, calculation.savedAmountAfter(), calculation.achievementRateBefore(),
+                calculation.achievementRateAfter(), calculation.expectedRewardAcorn(),
+                calculation.amountToNextReward());
+    }
+
+    @Transactional
+    public SavingsRecordCreateResponse create(Long memberId, SavingsRecordRequest request) {
+        if (memberId == null) {
+            throw new BaseException(ErrorResponseCode.UNAUTHORIZED_REQUEST);
+        }
+        // 잔액·가이드를 수정하는 다른 기능도 같은 회원 잠금을 사용해야 한다.
+        Member member = memberRepository.findByMemberIdForUpdate(memberId)
+                .orElseThrow(() -> new BaseException(ErrorResponseCode.UNAUTHORIZED_REQUEST));
+        SavingsPeriod period = findRecordablePeriod(memberId, request);
+        Moa moa = moaRepository.findByMember_MemberId(memberId)
+                .orElseThrow(() -> new BaseException(ErrorResponseCode.SERVER_ERROR));
+        GuideProgress guide = guideProgressRepository.findByMember_MemberId(memberId)
+                .orElseThrow(() -> new BaseException(ErrorResponseCode.SERVER_ERROR));
+
+        Long periodId = period.getSavingsPeriodId();
+        long savedBefore = recordRepository.sumAmountByPeriodId(periodId);
+        Set<Integer> grantedMilestones = rewardGrantRepository.findGrantedMilestones(periodId);
+        SavingsRecordCalculator.Calculation calculation = calculator.calculate(
+                period, savedBefore, request.amount(), grantedMilestones);
+        SavingsRecord record = recordRepository.save(SavingsRecord.builder()
+                .savingsPeriod(period)
+                .amount(request.amount())
+                .savedOn(request.savedOn())
+                .sourceType(SavingsRecordSourceType.MANUAL)
+                .build());
+
+        LocalDateTime now = LocalDateTime.now(clock);
+        for (SavingsRecordCalculator.MilestoneReward reward : calculation.milestoneRewards()) {
+            payReward(RewardGrant.builder()
+                    .member(member)
+                    .rewardType(RewardType.SAVINGS_MILESTONE)
+                    .savingsPeriod(period)
+                    .milestonePercent(reward.milestonePercent())
+                    .acornAmount((long) reward.acornAmount())
+                    .grantedAt(now)
+                    .build(), moa);
+        }
+
+        guide.completeFirstSaving(now);
+        int guideRewardAcorn = 0;
+        if (guide.isCompleted() && !rewardGrantRepository.existsByMember_MemberIdAndRewardType(
+                memberId, RewardType.GUIDE_COMPLETION)) {
+            guideRewardAcorn = GUIDE_REWARD_ACORN;
+            payReward(RewardGrant.builder()
+                    .member(member)
+                    .rewardType(RewardType.GUIDE_COMPLETION)
+                    .acornAmount((long) guideRewardAcorn)
+                    .grantedAt(now)
+                    .build(), moa);
+        }
+
+        return new SavingsRecordCreateResponse(record.getSavingsRecordId(), periodId,
+                record.getAmount(), record.getSavedOn(), calculation.savedAmountAfter(),
+                calculation.achievementRateAfter(), calculation.expectedRewardAcorn(),
+                guideRewardAcorn, moa.getAcornBalance(), guide.isCompleted());
+    }
+
+    private void payReward(RewardGrant reward, Moa moa) {
+        moa.addAcorns(reward.getAcornAmount());
+        RewardGrant savedReward = rewardGrantRepository.save(reward);
+        acornTransactionRepository.save(AcornTransaction.builder()
+                .member(reward.getMember())
+                .transactionType(AcornTransactionType.REWARD)
+                .rewardGrant(savedReward)
+                .amount(reward.getAcornAmount())
+                .balanceAfter(moa.getAcornBalance())
+                .build());
+    }
+
+    private SavingsPeriod findRecordablePeriod(Long memberId, SavingsRecordRequest request) {
         // 컨트롤러의 @Valid를 거치지 않는 직접 서비스 호출에서도 기본 입력을 검증한다.
         if (request == null || request.amount() == null || request.amount() < 1
                 || request.savedOn() == null) {
@@ -53,21 +155,9 @@ public class SavingsRecordService {
         // 가입일이 아닌 실제 저축일이 포함된 기간을 찾는다. 양 끝 날짜도 허용한다.
         SavingsPeriod period = periodRepository.findByMemberAndSavedOn(memberId, request.savedOn())
                 .orElseThrow(() -> new BaseException(ErrorResponseCode.BAD_REQUEST_ERROR));
-        Long periodId = period.getSavingsPeriodId();
-        // 정산 완료 여부를 먼저 확인해 기록이 잠긴 기간의 미리보기를 차단한다.
-        if (settlementRepository.existsBySavingsPeriod_SavingsPeriodId(periodId)) {
+        if (settlementRepository.existsBySavingsPeriod_SavingsPeriodId(period.getSavingsPeriodId())) {
             throw new BaseException(SavingsErrorCode.PERIOD_ALREADY_SETTLED);
         }
-
-        long savedBefore = recordRepository.sumAmountByPeriodId(periodId);
-        // 현재 합계뿐 아니라 기존 지급 이력도 반영한다. 실제 등록 시에는 다시 조회·계산해야 한다.
-        Set<Integer> grantedMilestones = rewardGrantRepository.findGrantedMilestones(periodId);
-        SavingsRecordCalculator.Calculation calculation = calculator.calculate(
-                period, savedBefore, request.amount(), grantedMilestones);
-        return new SavingsRecordPreviewResponse(periodId,
-                period.getPeriodStartDate(), period.getPeriodEndDate(), period.getTargetAmount(),
-                savedBefore, calculation.savedAmountAfter(), calculation.achievementRateBefore(),
-                calculation.achievementRateAfter(), calculation.expectedRewardAcorn(),
-                calculation.amountToNextReward());
+        return period;
     }
 }

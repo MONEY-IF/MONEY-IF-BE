@@ -8,6 +8,7 @@ import com.umc.moneyif.domain.savings.entity.SavingsPeriod;
 import com.umc.moneyif.global.exception.BaseException;
 import com.umc.moneyif.global.response.code.ErrorResponseCode;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -25,6 +26,8 @@ class SavingsRecordCalculatorTest {
         assertEquals(new BigDecimal("83.33"), result.achievementRateAfter());
         assertEquals(20, result.expectedRewardAcorn());
         assertEquals(50000L, result.amountToNextReward());
+        assertEquals(List.of(new SavingsRecordCalculator.MilestoneReward(75, 20)),
+                result.milestoneRewards());
     }
 
     @Test
@@ -101,6 +104,8 @@ class SavingsRecordCalculatorTest {
                 period(100L, false), 0L, 100L, Set.of());
 
         assertEquals(120, result.expectedRewardAcorn());
+        assertEquals(List.of(30, 30, 30, 30), result.milestoneRewards().stream()
+                .map(SavingsRecordCalculator.MilestoneReward::acornAmount).toList());
     }
 
     @Test
