@@ -1,6 +1,10 @@
 package com.umc.moneyif.global.constant;
 
+import java.time.ZoneId;
+
 public class StaticValue {
+    public static final ZoneId BUSINESS_ZONE_ID = ZoneId.of("Asia/Seoul");
+
     //SUCCESS
     public static final int OK = 200;
     public static final int CREATED = 201;
