@@ -1,0 +1,125 @@
+package com.umc.moneyif.domain.auth.jwt;
+
+import com.umc.moneyif.domain.auth.exception.AuthErrorCode;
+import com.umc.moneyif.global.exception.BaseException;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Date;
+import javax.crypto.SecretKey;
+import org.springframework.stereotype.Component;
+
+/**
+ * JWT 발급과 검증만 담당한다. 저장소를 모르므로 토큰이 DB에서 폐기됐는지는
+ * 여기서 판단하지 않는다.
+ */
+@Component
+public class JwtProvider {
+
+    /** 토큰 용도를 담는 claim 이름. */
+    private static final String CLAIM_TOKEN_TYPE = "type";
+
+    private final SecretKey secretKey;
+    private final Duration accessTokenExpiry;
+    private final Duration refreshTokenExpiry;
+    private final Clock clock;
+
+    /** HS256이 요구하는 최소 키 길이. */
+    private static final int MIN_SECRET_BYTES = 32;
+
+    public JwtProvider(JwtProperties properties, Clock clock) {
+        this.secretKey = toSecretKey(properties.secret());
+        this.accessTokenExpiry = properties.accessTokenExpiry();
+        this.refreshTokenExpiry = properties.refreshTokenExpiry();
+        this.clock = clock;
+    }
+
+    /**
+     * 비밀키가 없거나 짧으면 기동 단계에서 바로 멈춘다. 잘못된 설정으로 서버가
+     * 뜨면 로그인은 되는데 토큰이 안 먹는 식으로 뒤늦게 드러나기 때문이다.
+     */
+    private static SecretKey toSecretKey(String secret) {
+        // 환경변수가 없으면 Spring이 "${JWT_SECRET}" 문자열을 그대로 넘긴다.
+        if (secret == null || secret.isBlank() || secret.startsWith("${")) {
+            throw new IllegalStateException(
+                    "JWT_SECRET 환경변수가 설정되지 않았습니다. "
+                            + "openssl rand -base64 48 로 만든 값을 넣어주세요.");
+        }
+        byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException(
+                    "JWT_SECRET은 " + MIN_SECRET_BYTES + "바이트 이상이어야 합니다. "
+                            + "현재 " + bytes.length + "바이트입니다. "
+                            + "openssl rand -base64 48 로 만든 값을 넣어주세요.");
+        }
+        return Keys.hmacShaKeyFor(bytes);
+    }
+
+    public String issueAccessToken(Long memberId) {
+        return issue(memberId, TokenType.ACCESS, accessTokenExpiry);
+    }
+
+    public String issueRefreshToken(Long memberId) {
+        return issue(memberId, TokenType.REFRESH, refreshTokenExpiry);
+    }
+
+    private String issue(Long memberId, TokenType tokenType, Duration expiry) {
+        Instant now = clock.instant();
+        return Jwts.builder()
+                .subject(String.valueOf(memberId))
+                .claim(CLAIM_TOKEN_TYPE, tokenType.name())
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plus(expiry)))
+                .signWith(secretKey)
+                .compact();
+    }
+
+    /**
+     * 액세스 토큰에서 회원 ID를 꺼낸다. 리프레시 토큰을 넘기면 거부한다.
+     */
+    public Long getMemberIdFromAccessToken(String token) {
+        return getMemberId(token, TokenType.ACCESS);
+    }
+
+    /**
+     * 리프레시 토큰에서 회원 ID를 꺼낸다. 액세스 토큰을 넘기면 거부한다.
+     */
+    public Long getMemberIdFromRefreshToken(String token) {
+        return getMemberId(token, TokenType.REFRESH);
+    }
+
+    private Long getMemberId(String token, TokenType expected) {
+        Claims claims = parse(token);
+        if (!expected.name().equals(claims.get(CLAIM_TOKEN_TYPE, String.class))) {
+            throw new BaseException(AuthErrorCode.TOKEN_TYPE_MISMATCH);
+        }
+        try {
+            return Long.valueOf(claims.getSubject());
+        } catch (NumberFormatException e) {
+            throw new BaseException(AuthErrorCode.INVALID_TOKEN);
+        }
+    }
+
+    private Claims parse(String token) {
+        try {
+            return Jwts.parser()
+                    .verifyWith(secretKey)
+                    .clock(() -> Date.from(clock.instant()))
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+        } catch (ExpiredJwtException e) {
+            // 재발급으로 풀 수 있는 경우라 따로 구분한다.
+            throw new BaseException(AuthErrorCode.EXPIRED_TOKEN);
+        } catch (JwtException | IllegalArgumentException e) {
+            // 서명 불일치, 형식 오류, null·빈 문자열 모두 여기로 온다.
+            throw new BaseException(AuthErrorCode.INVALID_TOKEN);
+        }
+    }
+}
