@@ -46,4 +46,9 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+
+	// 테스트는 실제 비밀키 없이도 돌아야 하므로, 환경변수가 없을 때만 더미 값을 쓴다.
+	// 운영에서는 JWT_SECRET 환경변수가 반드시 있어야 하고, 없으면 기동이 실패한다.
+	environment 'JWT_SECRET', System.getenv('JWT_SECRET') ?:
+		'dummy-secret-for-tests-only-do-not-use-anywhere-else'
 }
