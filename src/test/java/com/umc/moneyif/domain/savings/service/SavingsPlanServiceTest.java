@@ -85,6 +85,8 @@ class SavingsPlanServiceTest {
                 () -> service.create(1L, request(25, false)));
 
         assertEquals(SavingsErrorCode.PLAN_ALREADY_EXISTS, exception.getBaseResponseCode());
+        assertEquals("SAVINGS_409_1", exception.getBaseResponseCode().getCode());
+        assertEquals(409, exception.getBaseResponseCode().getHttpStatus());
         verify(plans, never()).save(any());
         verify(periods, never()).save(any());
     }
