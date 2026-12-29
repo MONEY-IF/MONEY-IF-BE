@@ -1,5 +1,7 @@
 package com.umc.moneyif.global.response;
 
+import static com.umc.moneyif.global.constant.StaticValue.BUSINESS_ZONE_ID;
+
 import com.umc.moneyif.global.response.code.BaseResponseCode;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +17,8 @@ public class BaseResponse {
     private final Boolean isSuccess;
     private final String code;
     private final String message;
-    private final String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+    private final String timestamp = LocalDateTime.now(BUSINESS_ZONE_ID)
+            .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
 
     public static BaseResponse of(Boolean isSuccess, BaseResponseCode baseResponseCode){
         return new BaseResponse(isSuccess, baseResponseCode.getCode(), baseResponseCode.getMessage());
