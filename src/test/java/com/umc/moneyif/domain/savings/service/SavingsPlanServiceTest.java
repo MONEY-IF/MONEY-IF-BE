@@ -44,20 +44,22 @@ class SavingsPlanServiceTest {
 
     @Test
     void createsFullTargetAndBothEntities() {
-        when(members.findByMemberId(1L)).thenReturn(Optional.of(mock(Member.class)));
+        when(members.findByMemberIdForUpdate(1L)).thenReturn(Optional.of(mock(Member.class)));
 
         var response = service.create(1L, request(25, false));
 
         assertEquals(300000L, response.targetAmount());
         assertEquals(LocalDate.of(2026, 12, 26), response.periodStartDate());
         assertEquals(LocalDate.of(2027, 1, 25), response.periodEndDate());
+        verify(members).findByMemberIdForUpdate(1L);
+        verify(members, never()).findByMemberId(any());
         verify(plans).save(any(SavingsPlan.class));
         verify(periods).save(any(SavingsPeriod.class));
     }
 
     @Test
     void normalizesMonthEnd() {
-        when(members.findByMemberId(1L)).thenReturn(Optional.of(mock(Member.class)));
+        when(members.findByMemberIdForUpdate(1L)).thenReturn(Optional.of(mock(Member.class)));
 
         var response = service.create(1L, request(28, true));
 
@@ -68,7 +70,7 @@ class SavingsPlanServiceTest {
 
     @Test
     void usesKoreanDateAfterMidnight() {
-        when(members.findByMemberId(1L)).thenReturn(Optional.of(mock(Member.class)));
+        when(members.findByMemberIdForUpdate(1L)).thenReturn(Optional.of(mock(Member.class)));
 
         var response = service.create(1L, request(28, false));
 
@@ -78,7 +80,7 @@ class SavingsPlanServiceTest {
 
     @Test
     void rejectsDuplicateWithoutSaving() {
-        when(members.findByMemberId(1L)).thenReturn(Optional.of(mock(Member.class)));
+        when(members.findByMemberIdForUpdate(1L)).thenReturn(Optional.of(mock(Member.class)));
         when(plans.existsByMember_MemberId(1L)).thenReturn(true);
 
         BaseException exception = assertThrows(BaseException.class,
@@ -93,7 +95,7 @@ class SavingsPlanServiceTest {
 
     @Test
     void rejectsMissingMember() {
-        when(members.findByMemberId(1L)).thenReturn(Optional.empty());
+        when(members.findByMemberIdForUpdate(1L)).thenReturn(Optional.empty());
 
         BaseException exception = assertThrows(BaseException.class,
                 () -> service.create(1L, request(25, false)));

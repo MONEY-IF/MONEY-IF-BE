@@ -34,7 +34,7 @@ public class SavingsPlanService {
             throw new BaseException(ErrorResponseCode.UNAUTHORIZED_REQUEST);
         }
         // 회원 행을 잠가 같은 회원의 동시 등록을 순서대로 처리함
-        Member member = memberRepository.findByMemberId(memberId)
+        Member member = memberRepository.findByMemberIdForUpdate(memberId)
                 .orElseThrow(() -> new BaseException(ErrorResponseCode.UNAUTHORIZED_REQUEST));
         if (planRepository.existsByMember_MemberId(memberId)) {
             throw new BaseException(SavingsErrorCode.PLAN_ALREADY_EXISTS);
