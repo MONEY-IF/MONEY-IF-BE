@@ -46,21 +46,62 @@ CREATE DATABASE moneyif CHARACTER SET utf8mb4;
 
 ### 환경변수
 
+로컬 개발에 필요한 값입니다.
+
 | 이름 | 설명 | 예시 |
 | --- | --- | --- |
 | `DB_URL` | MySQL JDBC 접속 주소 | `jdbc:mysql://localhost:3306/moneyif` |
 | `DB_USER` | MySQL 사용자명 | `root` |
 | `DB_PW` | MySQL 비밀번호 | 본인 계정의 비밀번호 |
+| `JWT_SECRET` | JWT 서명 키. **32바이트 이상** | `openssl rand -base64 48`로 생성 |
+
+`JWT_SECRET`은 사람마다 달라도 됩니다. 로컬끼리 토큰을 주고받을 일이 없습니다. 값이 없거나 짧으면 서버가 기동하지 않고 안내 메시지를 띄웁니다.
 
 IntelliJ의 **Run → Edit Configurations → MoneyifApplication → Environment variables**에 입력합니다.
 
 ```text
-DB_URL=jdbc:mysql://localhost:3306/moneyif;DB_USER=root;DB_PW=본인비밀번호
+DB_URL=jdbc:mysql://localhost:3306/moneyif;DB_USER=root;DB_PW=본인비밀번호;JWT_SECRET=생성한키
 ```
+
+#### 메일 발송 (선택)
+
+**로컬 개발에는 설정하지 않아도 됩니다.** 값이 없으면 메일을 보내지 않고 내용을 로그에 출력하므로, 인증번호를 로그에서 확인하면 됩니다.
+
+| 이름 | 설명 | 기본값 |
+| --- | --- | --- |
+| `RESEND_API_KEY` | Resend API 키. 없으면 로그 출력 | 없음 |
+| `MAIL_FROM` | 보내는 주소 | `onboarding@resend.dev` |
 
 환경변수를 저장하고 `MoneyifApplication`을 실행합니다. DB 이름을 변경했다면 `DB_URL`의 마지막 경로도 동일하게 맞춥니다.
 
 터미널에서 실행할 경우 해당 터미널에도 환경변수를 설정해야 합니다. `application.yaml`은 환경변수를 참조하며, 실제 접속 정보는 커밋하지 않습니다.
+
+### 배포 설정
+
+배포 환경에서는 **`SPRING_PROFILES_ACTIVE=prod`를 반드시 설정해야 합니다.**
+
+```text
+SPRING_PROFILES_ACTIVE=prod
+```
+
+이 값이 있어야 안전장치가 동작합니다.
+
+| | `prod` 설정함 | `prod` 설정 안 함 |
+| --- | --- | --- |
+| `RESEND_API_KEY` 있음 | 정상 발송 | 정상 발송 |
+| `RESEND_API_KEY` 없음 | **기동 실패** (의도된 동작) | 인증번호가 로그에 출력됨 ⚠️ |
+
+인증번호를 로그로 출력하는 동작은 로컬 개발용입니다. `prod`를 빠뜨린 채 배포하면 **사용자의 인증번호가 서버 로그에 그대로 남습니다.** 배포 설정에서 이 환경변수를 가장 먼저 확인해주세요.
+
+배포에 필요한 환경변수는 다음과 같습니다.
+
+| 이름 | 필수 |
+| --- | --- |
+| `SPRING_PROFILES_ACTIVE=prod` | 필수 |
+| `DB_URL`, `DB_USER`, `DB_PW` | 필수 |
+| `JWT_SECRET` | 필수 |
+| `RESEND_API_KEY` | 필수 (없으면 기동 실패) |
+| `MAIL_FROM` | 선택. 도메인 구매 후 변경 |
 
 ### 명령어
 
