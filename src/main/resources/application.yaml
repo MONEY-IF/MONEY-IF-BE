@@ -27,3 +27,7 @@ jwt:
   secret: ${JWT_SECRET}
   access-token-expiry: 30m
   refresh-token-expiry: 60d
+
+mail:
+  from: ${MAIL_FROM:onboarding@resend.dev}
+  api-key: ${RESEND_API_KEY:}
