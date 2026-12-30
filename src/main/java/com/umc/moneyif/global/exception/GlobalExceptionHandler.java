@@ -108,7 +108,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BaseException.class)
     public ResponseEntity<ErrorResponse<?>> handleBaseException(BaseException e){
         log.error("BaseException : {}", e.getMessage(), e);
-        ErrorResponse<?> errorResponse = ErrorResponse.from(e.getBaseResponseCode());
+        // data가 null이면 기존과 동일한 응답이다.
+        ErrorResponse<?> errorResponse = new ErrorResponse<>(e.getData(), e.getBaseResponseCode());
         return ResponseEntity.status(errorResponse.getHttpStatus()).body(errorResponse);
     }
 
