@@ -35,7 +35,9 @@ class MailConfigTest {
     @Test
     @DisplayName("환경변수가 없어 placeholder 문자열이 들어와도 로그 출력으로 간다")
     void treatsUnresolvedPlaceholderAsMissing() {
-        runner().withPropertyValues(FROM, "mail.api-key=${RESEND_API_KEY}")
+        // 실제 RESEND_API_KEY를 쓰면 키를 넣어둔 사람의 PC에서는 값이 채워져 테스트가 깨진다.
+        // 아무도 설정하지 않을 이름을 써서 "못 채운 placeholder"만 확인한다.
+        runner().withPropertyValues(FROM, "mail.api-key=${MAIL_API_KEY_NEVER_SET}")
                 .run(context -> assertThat(context).getBean(MailSender.class)
                         .isInstanceOf(LoggingMailSender.class));
     }
