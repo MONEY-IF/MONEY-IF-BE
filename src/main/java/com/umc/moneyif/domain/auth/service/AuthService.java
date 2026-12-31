@@ -2,6 +2,7 @@ package com.umc.moneyif.domain.auth.service;
 
 import com.umc.moneyif.domain.auth.dto.LoginRequest;
 import com.umc.moneyif.domain.auth.dto.LoginResponse;
+import com.umc.moneyif.domain.auth.dto.LoginResult;
 import com.umc.moneyif.domain.auth.entity.RefreshToken;
 import com.umc.moneyif.domain.auth.exception.AuthErrorCode;
 import com.umc.moneyif.domain.auth.jwt.JwtProperties;
@@ -38,7 +39,7 @@ public class AuthService {
      * 어떤 이메일이 가입돼 있는지 알려주지 않기 위해서다.
      */
     @Transactional
-    public LoginResponse login(LoginRequest request) {
+    public LoginResult login(LoginRequest request) {
         Member member = memberRepository.findByEmail(normalize(request.email()))
                 .orElseThrow(() -> new BaseException(AuthErrorCode.LOGIN_FAILED));
 
@@ -59,7 +60,11 @@ public class AuthService {
         return issueTokens(member);
     }
 
-    private LoginResponse issueTokens(Member member) {
+    /**
+     * 토큰 두 개를 발급한다. 리프레시 토큰은 응답 본문이 아니라 쿠키로 나가므로
+     * {@link LoginResult}에 따로 담아 컨트롤러에 넘긴다.
+     */
+    private LoginResult issueTokens(Member member) {
         String accessToken = jwtProvider.issueAccessToken(member.getMemberId());
         String refreshToken = jwtProvider.issueRefreshToken(member.getMemberId());
 
@@ -67,8 +72,9 @@ public class AuthService {
         refreshTokenRepository.save(
                 RefreshToken.issue(member, tokenHasher.hash(refreshToken), expiresAt));
 
-        return new LoginResponse(accessToken, refreshToken,
+        LoginResponse response = new LoginResponse(accessToken,
                 jwtProperties.accessTokenExpiry().toSeconds());
+        return new LoginResult(response, refreshToken);
     }
 
     // 가입할 때와 같은 방식으로 맞춘다.

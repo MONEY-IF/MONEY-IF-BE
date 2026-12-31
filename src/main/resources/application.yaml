@@ -40,3 +40,7 @@ auth:
     daily-limit: 5
     max-attempts: 5
     verified-validity: 30m
+
+  refresh-token-cookie:
+    # HTTPS에서만 쿠키를 주고받을지. 로컬은 http라 COOKIE_SECURE=false가 필요하다.
+    secure: ${COOKIE_SECURE:true}

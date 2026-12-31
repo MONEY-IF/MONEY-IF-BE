@@ -12,6 +12,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.umc.moneyif.domain.auth.dto.LoginRequest;
 import com.umc.moneyif.domain.auth.dto.LoginResponse;
+import com.umc.moneyif.domain.auth.dto.LoginResult;
+import com.umc.moneyif.domain.auth.jwt.JwtProperties;
+import com.umc.moneyif.domain.auth.jwt.RefreshTokenCookieFactory;
+import com.umc.moneyif.domain.auth.jwt.RefreshTokenCookieProperties;
+import java.time.Duration;
 import com.umc.moneyif.domain.auth.exception.AuthErrorCode;
 import com.umc.moneyif.domain.auth.service.AuthService;
 import com.umc.moneyif.global.exception.BaseException;
@@ -19,6 +24,7 @@ import com.umc.moneyif.global.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -33,16 +39,25 @@ class AuthControllerTest {
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.standaloneSetup(new AuthController(authService))
+        JwtProperties jwtProperties = new JwtProperties(
+                "test-secret-key-at-least-32-bytes-long-for-hs256",
+                Duration.ofMinutes(30), Duration.ofDays(60));
+        RefreshTokenCookieFactory cookieFactory = new RefreshTokenCookieFactory(
+                jwtProperties, new RefreshTokenCookieProperties(true));
+
+        mvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, cookieFactory))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
 
+    private LoginResult loginResult() {
+        return new LoginResult(new LoginResponse("access-token", 1800L), "refresh-token");
+    }
+
     @Test
-    @DisplayName("로그인에 성공하면 토큰 두 개와 만료까지 남은 초를 돌려준다")
-    void returnsTokens() throws Exception {
-        when(authService.login(any()))
-                .thenReturn(new LoginResponse("access-token", "refresh-token", 1800L));
+    @DisplayName("로그인에 성공하면 액세스 토큰과 만료까지 남은 초를 돌려준다")
+    void returnsAccessToken() throws Exception {
+        when(authService.login(any())).thenReturn(loginResult());
 
         mvc.perform(post(LOGIN_URL)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -52,8 +67,54 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.isSuccess").value(true))
                 .andExpect(jsonPath("$.data.accessToken").value("access-token"))
-                .andExpect(jsonPath("$.data.refreshToken").value("refresh-token"))
                 .andExpect(jsonPath("$.data.accessTokenExpiresIn").value(1800));
+    }
+
+    @Test
+    @DisplayName("리프레시 토큰은 응답 본문에 담기지 않는다")
+    void neverPutsRefreshTokenInBody() throws Exception {
+        when(authService.login(any())).thenReturn(loginResult());
+
+        mvc.perform(post(LOGIN_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "a@b.com", "password": "password1234!"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.refreshToken").doesNotExist())
+                .andExpect(result -> {
+                    String body = result.getResponse().getContentAsString();
+                    if (body.contains("refresh-token")) {
+                        throw new AssertionError("본문에 리프레시 토큰이 들어 있다: " + body);
+                    }
+                });
+    }
+
+    @Test
+    @DisplayName("리프레시 토큰은 HttpOnly 쿠키로 나간다")
+    void sendsRefreshTokenAsHttpOnlyCookie() throws Exception {
+        when(authService.login(any())).thenReturn(loginResult());
+
+        mvc.perform(post(LOGIN_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "a@b.com", "password": "password1234!"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(result -> {
+                    String setCookie = result.getResponse().getHeader(HttpHeaders.SET_COOKIE);
+                    if (setCookie == null) {
+                        throw new AssertionError("Set-Cookie 헤더가 없다");
+                    }
+                    for (String expected : new String[] {
+                            "refreshToken=refresh-token", "HttpOnly", "Secure",
+                            "SameSite=Lax", "Path=/api/auth", "Max-Age=5184000"}) {
+                        if (!setCookie.contains(expected)) {
+                            throw new AssertionError(
+                                    expected + "가 빠졌다. 실제: " + setCookie);
+                        }
+                    }
+                });
     }
 
     @Test
@@ -104,8 +165,7 @@ class AuthControllerTest {
     void trimsSurroundingSpacesBeforeValidation() throws Exception {
         // @Email 검증이 서비스보다 먼저 돌기 때문에, 공백을 여기서 떼지 않으면
         // 주소를 복사해 붙인 사용자가 로그인조차 못 한다.
-        when(authService.login(any()))
-                .thenReturn(new LoginResponse("access-token", "refresh-token", 1800L));
+        when(authService.login(any())).thenReturn(loginResult());
 
         mvc.perform(post(LOGIN_URL)
                         .contentType(MediaType.APPLICATION_JSON)

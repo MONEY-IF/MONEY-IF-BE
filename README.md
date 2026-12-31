@@ -54,13 +54,16 @@ CREATE DATABASE moneyif CHARACTER SET utf8mb4;
 | `DB_USER` | MySQL 사용자명 | `root` |
 | `DB_PW` | MySQL 비밀번호 | 본인 계정의 비밀번호 |
 | `JWT_SECRET` | JWT 서명 키. **32바이트 이상** | `openssl rand -base64 48`로 생성 |
+| `COOKIE_SECURE` | 리프레시 토큰 쿠키를 HTTPS 전용으로 할지 | 로컬은 `false` |
 
 `JWT_SECRET`은 사람마다 달라도 됩니다. 로컬끼리 토큰을 주고받을 일이 없습니다. 값이 없거나 짧으면 서버가 기동하지 않고 안내 메시지를 띄웁니다.
+
+`COOKIE_SECURE`는 **로컬에서 반드시 `false`로 두어야 합니다.** 리프레시 토큰은 HttpOnly 쿠키로 나가는데, 기본값인 `true`면 HTTPS에서만 쿠키가 오갑니다. 로컬은 `http://localhost`라 브라우저가 쿠키를 저장하지 않아 **로그인은 성공하는데 로그인이 유지되지 않는** 상태가 됩니다. 기본값을 `true`로 둔 것은 배포에서 설정을 깜빡했을 때 보안이 약해지는 쪽이 아니라 로컬에서 눈에 띄게 동작하지 않는 쪽으로 틀어지게 하기 위해서입니다.
 
 IntelliJ의 **Run → Edit Configurations → MoneyifApplication → Environment variables**에 입력합니다.
 
 ```text
-DB_URL=jdbc:mysql://localhost:3306/moneyif;DB_USER=root;DB_PW=본인비밀번호;JWT_SECRET=생성한키
+DB_URL=jdbc:mysql://localhost:3306/moneyif;DB_USER=root;DB_PW=본인비밀번호;JWT_SECRET=생성한키;COOKIE_SECURE=false
 ```
 
 #### 메일 발송 (선택)
@@ -102,6 +105,7 @@ SPRING_PROFILES_ACTIVE=prod
 | `JWT_SECRET` | 필수 |
 | `RESEND_API_KEY` | 필수 (없으면 기동 실패) |
 | `MAIL_FROM` | 선택. 도메인 구매 후 변경 |
+| `COOKIE_SECURE` | 선택. 기본값 `true`가 배포에 맞는 값이라 넣지 않아도 됨 |
 
 ### 명령어
 

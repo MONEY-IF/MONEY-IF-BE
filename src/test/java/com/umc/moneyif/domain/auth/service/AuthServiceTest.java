@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.umc.moneyif.domain.auth.dto.LoginRequest;
 import com.umc.moneyif.domain.auth.dto.LoginResponse;
+import com.umc.moneyif.domain.auth.dto.LoginResult;
 import com.umc.moneyif.domain.auth.exception.AuthErrorCode;
 import com.umc.moneyif.domain.auth.jwt.JwtProperties;
 import com.umc.moneyif.domain.auth.jwt.JwtProvider;
@@ -66,33 +67,36 @@ class AuthServiceTest {
     @Test
     @DisplayName("올바른 비밀번호로 로그인하면 토큰 두 개를 발급한다")
     void issuesBothTokensOnLogin() {
-        LoginResponse response = authService.login(new LoginRequest(EMAIL, RAW_PASSWORD));
+        LoginResult result = authService.login(new LoginRequest(EMAIL, RAW_PASSWORD));
 
-        assertNotNull(response.accessToken());
-        assertNotNull(response.refreshToken());
-        assertEquals(jwtProperties.accessTokenExpiry().toSeconds(), response.accessTokenExpiresIn());
+        assertNotNull(result.response().accessToken());
+        assertNotNull(result.refreshToken());
+        // 리프레시 토큰은 쿠키로 나가므로 응답 본문 DTO에는 자리가 없어야 한다.
+        assertEquals(2, LoginResponse.class.getRecordComponents().length,
+                "LoginResponse에 필드가 늘었다. 리프레시 토큰이 본문에 섞이지 않았는지 확인할 것");
+        assertEquals(jwtProperties.accessTokenExpiry().toSeconds(), result.response().accessTokenExpiresIn());
 
         // 각 토큰이 제 용도로만 통해야 한다.
         assertEquals(member.getMemberId(),
-                jwtProvider.getMemberIdFromAccessToken(response.accessToken()));
+                jwtProvider.getMemberIdFromAccessToken(result.response().accessToken()));
         assertEquals(member.getMemberId(),
-                jwtProvider.getMemberIdFromRefreshToken(response.refreshToken()));
+                jwtProvider.getMemberIdFromRefreshToken(result.refreshToken()));
     }
 
     @Test
     @DisplayName("리프레시 토큰은 원본이 아니라 해시로만 저장된다")
     void storesOnlyHashOfRefreshToken() {
-        LoginResponse response = authService.login(new LoginRequest(EMAIL, RAW_PASSWORD));
+        LoginResult result = authService.login(new LoginRequest(EMAIL, RAW_PASSWORD));
 
         // DB 어디에도 원본 문자열이 없어야 한다.
         Long rawMatches = jdbcTemplate.queryForObject(
                 "select count(*) from refresh_token where token_hash = ?",
-                Long.class, response.refreshToken());
+                Long.class, result.refreshToken());
         assertEquals(0L, rawMatches, "원본 토큰이 그대로 저장되면 안 된다");
 
         // 해시로는 찾아져야 한다.
         assertTrue(refreshTokenRepository
-                .findByTokenHash(tokenHasher.hash(response.refreshToken())).isPresent());
+                .findByTokenHash(tokenHasher.hash(result.refreshToken())).isPresent());
 
         String stored = jdbcTemplate.queryForObject("""
                 select r.token_hash from refresh_token r
@@ -153,9 +157,9 @@ class AuthServiceTest {
     @Test
     @DisplayName("이메일의 대소문자와 앞뒤 공백은 무시한다")
     void normalizesEmail() {
-        LoginResponse response = authService.login(
+        LoginResult result = authService.login(
                 new LoginRequest("  LOGIN-TEST@MoneyIF.test  ", RAW_PASSWORD));
-        assertNotNull(response.accessToken());
+        assertNotNull(result.response().accessToken());
     }
 
     @Test
