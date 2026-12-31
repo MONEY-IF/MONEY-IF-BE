@@ -9,6 +9,8 @@ import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class SavingsTransferSchedulerTest {
@@ -111,6 +113,18 @@ class SavingsTransferSchedulerTest {
 
         assertEquals(List.of(transfer("2027-01-31", 300_000), transfer("2027-02-28", 300_000),
                 transfer("2027-03-31", 300_000)), transfers);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2027-01-10, 25, 2027-02-25", "2027-01-25, 10, 2027-02-10"})
+    @DisplayName("저축일을 바꾸면 이번 마감은 그대로 두고 다음 달의 새 저축일에 빠진다")
+    void appliesChangedSavingDayFromNextMonth(String periodEnd, int newDay, String nextSaving) {
+        List<SavingsTransfer> transfers = scheduler.schedule(plan(newDay),
+                period(periodEnd, 300_000, false), 0,
+                LocalDate.of(2027, 1, 5), LocalDate.of(2027, 2, 28));
+
+        assertEquals(List.of(transfer(periodEnd, 300_000), transfer(nextSaving, 300_000)),
+                transfers);
     }
 
     @Test

@@ -41,7 +41,8 @@ public class SavingsTransferScheduler {
                 // 목표를 넘겨 저축했으면 더 빠질 금액이 없다.
                 addIfPositive(transfers, savingDate, currentPeriod.getTargetAmount() - savedAmount);
             }
-            savingDate = savingDateFrom(savingDate.plusDays(1), plan);
+            // 저축일을 바꿨어도 다음 기간은 마감 다음 달의 새 저축일까지다.
+            savingDate = savingDateFrom(savingDate.plusMonths(1).withDayOfMonth(1), plan);
         }
 
         // 쉬기 예약은 아직 만들어지지 않은 첫 기간에만 적용한다.
