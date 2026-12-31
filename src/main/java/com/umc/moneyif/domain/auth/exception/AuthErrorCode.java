@@ -1,5 +1,9 @@
 package com.umc.moneyif.domain.auth.exception;
 
+import static com.umc.moneyif.global.constant.StaticValue.BAD_REQUEST;
+import static com.umc.moneyif.global.constant.StaticValue.CONFLICT;
+import static com.umc.moneyif.global.constant.StaticValue.TOO_MANY_REQUESTS;
+
 import com.umc.moneyif.global.response.code.BaseResponseCode;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -28,7 +32,29 @@ public enum AuthErrorCode implements BaseResponseCode {
 
     /** 카카오로 가입한 계정은 비밀번호가 없어 이메일 로그인을 할 수 없다. */
     SOCIAL_LOGIN_REQUIRED("AUTH_401_6", 401,
-            "카카오로 가입한 계정입니다. 카카오 로그인을 이용해주세요.");
+            "카카오로 가입한 계정입니다. 카카오 로그인을 이용해주세요."),
+
+    /** 이미 가입에 쓰인 이메일. 카카오로 가입한 이메일도 포함한다. */
+    EMAIL_ALREADY_REGISTERED("AUTH_409_1", CONFLICT, "이미 가입된 이메일입니다."),
+
+    /** 발급한 인증번호가 없거나 이미 인증을 마친 경우. */
+    VERIFICATION_NOT_FOUND("AUTH_400_1", BAD_REQUEST, "인증번호를 먼저 요청해주세요."),
+
+    /** 5분이 지난 경우. 다시 받으면 되므로 불일치와 구분한다. */
+    VERIFICATION_EXPIRED("AUTH_400_2", BAD_REQUEST, "인증번호가 만료되었습니다. 다시 요청해주세요."),
+
+    VERIFICATION_CODE_MISMATCH("AUTH_400_3", BAD_REQUEST, "인증번호가 일치하지 않습니다."),
+
+    /** 5번 틀린 번호. 맞는 번호를 넣어도 더 이상 통과시키지 않는다. */
+    VERIFICATION_ATTEMPT_EXCEEDED("AUTH_400_4", BAD_REQUEST,
+            "인증번호를 너무 많이 틀렸습니다. 다시 요청해주세요."),
+
+    /** data에 남은 초(retryAfterSeconds)를 함께 내려준다. */
+    VERIFICATION_RESEND_TOO_SOON("AUTH_429_1", TOO_MANY_REQUESTS,
+            "잠시 후 다시 요청해주세요."),
+
+    VERIFICATION_DAILY_LIMIT_EXCEEDED("AUTH_429_2", TOO_MANY_REQUESTS,
+            "하루 인증번호 요청 횟수를 모두 사용했습니다.");
 
     private final String code;
     private final int httpStatus;
