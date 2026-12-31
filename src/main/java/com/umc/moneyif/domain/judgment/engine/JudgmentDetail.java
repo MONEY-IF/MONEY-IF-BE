@@ -1,0 +1,121 @@
+package com.umc.moneyif.domain.judgment.engine;
+
+import com.umc.moneyif.domain.moa.entity.MoaStatus;
+import java.time.LocalDate;
+import java.util.List;
+
+/**
+ * 판정 상세. JSON으로 저장되므로 필드 이름을 바꾸면 이미 저장된 판정을 읽지 못할 수 있다.
+ * 금액은 원 단위이고, 지킴률은 소수점 아래를 버린 % 값이다.
+ *
+ * @param margin        여유 금액(C1 − 소비 금액). 안전이 아니면 null
+ * @param floorAmount   계산에 쓴 마지노선
+ * @param balanceSource 계산에 쓴 통장 잔액
+ * @param dailyBalances 오늘부터 분석 기간 끝까지의 날짜별 잔액. 날짜순
+ * @param trough        소비일 이후 저축을 지킬 때 잔액이 가장 낮은 날
+ * @param savingCuts    줄여야 하는 저축. 이른 저축일부터 담고, 없으면 빈 목록
+ * @param goalImpact    모으는 목표의 지연. 목표가 없거나 계산할 수 없으면 null
+ * @param moaPreview    모아 상태 예고. 저축 목표가 없으면 null
+ * @param alternatives  대안. 안전이면 null
+ */
+public record JudgmentDetail(
+    Long margin,
+    long floorAmount,
+    BalanceSource balanceSource,
+    List<DailyBalance> dailyBalances,
+    Trough trough,
+    List<SavingCut> savingCuts,
+    GoalImpact goalImpact,
+    MoaPreview moaPreview,
+    Alternatives alternatives
+) {
+
+    /** 직접 입력한 잔액과, 그 잔액을 입력하거나 맞다고 확인한 날. */
+    public record BalanceSource(long balance, LocalDate enteredOn) {
+    }
+
+    /** 저축을 계획대로 할 때의 하루 마감 잔액. */
+    public record DailyBalance(LocalDate date, long withoutPurchase, long withPurchase) {
+    }
+
+    /** 가장 낮은 날과 그날의 하루 마감 잔액. */
+    public record Trough(LocalDate date, long withoutPurchase, long withPurchase) {
+    }
+
+    /**
+     * 저축 기간 하나에서 줄어드는 저축.
+     *
+     * @param savingDate              돈이 빠지는 저축일(기간의 마감일)
+     * @param targetAmount            그 기간의 저축 목표
+     * @param expectedAmount          줄인 뒤 그 기간의 예상 저축액. 이미 기록한 금액을 포함한다.
+     * @param cutAmount               줄여야 하는 금액
+     * @param expectedAchievementRate 줄인 뒤의 예상 지킴률
+     */
+    public record SavingCut(
+        LocalDate savingDate,
+        long targetAmount,
+        long expectedAmount,
+        long cutAmount,
+        int expectedAchievementRate
+    ) {
+    }
+
+    /** 모으는 목표의 원래 달성일과 소비한 뒤의 달성일. */
+    public record GoalImpact(String goalName, LocalDate originalDate, LocalDate delayedDate) {
+    }
+
+    /** 다음 정산의 모아 상태 예고. 실제 상태는 정산에서만 바뀐다. */
+    public record MoaPreview(
+        MoaStatus currentStatus,
+        MoaStatus expectedStatus,
+        int expectedAchievementRate
+    ) {
+    }
+
+    /**
+     * 판정 화면에 보여줄 대안. C3은 권하지 않으므로 담지 않는다.
+     *
+     * @param amountAdjustment 금액 조정
+     * @param postponement     미루기
+     * @param savingAdjustment 저축 조정. 저축 침범이 아니면 null
+     */
+    public record Alternatives(
+        AmountAdjustment amountAdjustment,
+        Postponement postponement,
+        SavingAdjustment savingAdjustment
+    ) {
+    }
+
+    /**
+     * @param maxAmount              저축을 지키는 최대 금액(C1)
+     * @param maxAmountWithoutSaving 저축을 멈출 때의 최대 금액(C2). 저축 침범이면 null
+     * @param effect                 maxAmount만큼 쓸 때의 결과
+     */
+    public record AmountAdjustment(long maxAmount, Long maxAmountWithoutSaving, Effect effect) {
+    }
+
+    /**
+     * @param earliestDate 저축을 지키며 살 수 있는 가장 빠른 날. 12개월 안에 없으면 null
+     * @param effect       그날로 미룰 때의 결과. earliestDate가 null이면 null
+     */
+    public record Postponement(LocalDate earliestDate, Effect effect) {
+    }
+
+    /** 저축을 cutAmount만큼 줄이고 그대로 사는 방법. */
+    public record SavingAdjustment(long cutAmount, Effect effect) {
+    }
+
+    /**
+     * 대안을 적용한 뒤의 비교값.
+     *
+     * @param expectedSavingAmount 이번 기간의 예상 저축액. 저축 목표가 없으면 null
+     * @param goalDate             모으는 목표의 달성일. 목표가 없거나 계산할 수 없으면 null
+     * @param expectedMoaStatus    다음 정산의 예상 모아 상태. 저축 목표가 없으면 null
+     */
+    public record Effect(
+        Long expectedSavingAmount,
+        LocalDate goalDate,
+        MoaStatus expectedMoaStatus
+    ) {
+    }
+}
