@@ -4,16 +4,12 @@ import com.umc.moneyif.domain.auth.dto.EmailVerificationConfirmRequest;
 import com.umc.moneyif.domain.auth.dto.EmailVerificationConfirmResponse;
 import com.umc.moneyif.domain.auth.dto.EmailVerificationRequest;
 import com.umc.moneyif.domain.auth.dto.EmailVerificationResponse;
-import com.umc.moneyif.domain.auth.dto.RetryAfter;
 import com.umc.moneyif.domain.auth.entity.EmailVerification;
 import com.umc.moneyif.domain.auth.entity.VerificationPurpose;
 import com.umc.moneyif.domain.auth.exception.AuthErrorCode;
 import com.umc.moneyif.domain.auth.repository.EmailVerificationRepository;
-import com.umc.moneyif.domain.member.repository.MemberRepository;
 import com.umc.moneyif.global.exception.BaseException;
-import com.umc.moneyif.global.mail.MailSender;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,42 +20,29 @@ import org.springframework.transaction.annotation.Transactional;
 public class EmailVerificationService {
 
     private static final VerificationPurpose PURPOSE = VerificationPurpose.SIGNUP;
-    private static final String MAIL_SUBJECT = "[MONEY IF] 이메일 인증번호";
 
     private final EmailVerificationRepository verificationRepository;
-    private final MemberRepository memberRepository;
-    private final VerificationCodeGenerator codeGenerator;
+    private final EmailVerificationSlotRegistry slotRegistry;
+    private final EmailVerificationIssuer issuer;
     private final VerificationAttemptRecorder attemptRecorder;
-    private final MailSender mailSender;
     private final EmailVerificationProperties properties;
     private final Clock clock;
 
     /**
-     * 인증번호를 발급하고 메일로 보낸다.
+     * 인증번호 발송. 트랜잭션 두 개로 나뉜다.
      *
-     * <p>메일 발송이 실패하면 예외가 밖으로 나가 이 트랜잭션이 통째로 롤백된다.
-     * 방금 저장한 발급 기록도 함께 사라지므로, 받지 못한 메일이 24시간 횟수를
-     * 깎지 않는다. 그래서 발송은 저장한 뒤 마지막에 한다.
+     * <p>먼저 자리를 만들어 커밋하고, 그다음 발급 트랜잭션이 그 자리를 잡는다.
+     * 순서를 지키는 이유는 커넥션이다. 발급 트랜잭션 안에서 자리를 만들면
+     * 요청 하나가 커넥션 두 개를 동시에 쥔다.
+     *
+     * <p><b>이 메서드에 {@code @Transactional}을 붙이면 안 된다.</b> 붙이는 순간
+     * 자리 만들기가 발급 트랜잭션에 합류해 위 구분이 사라진다.
      */
-    @Transactional
     public EmailVerificationResponse send(EmailVerificationRequest request) {
         String email = normalize(request.email());
-        LocalDateTime now = LocalDateTime.now(clock);
 
-        if (memberRepository.existsByEmail(email)) {
-            throw new BaseException(AuthErrorCode.EMAIL_ALREADY_REGISTERED);
-        }
-        verificationRepository
-                .findFirstByEmailAndPurposeOrderByCreatedAtDescEmailVerificationIdDesc(email, PURPOSE)
-                .ifPresent(latest -> checkResendCooldown(latest, now));
-        checkDailyLimit(email, now);
-
-        String code = codeGenerator.generate();
-        LocalDateTime expiresAt = now.plus(properties.expiry());
-        verificationRepository.save(EmailVerification.issue(email, code, PURPOSE, expiresAt));
-
-        mailSender.send(email, MAIL_SUBJECT, buildBody(code));
-        return new EmailVerificationResponse(expiresAt, properties.resendCooldown().toSeconds());
+        slotRegistry.ensureSlot(email, PURPOSE);
+        return issuer.issue(email, PURPOSE);
     }
 
     /**
@@ -68,6 +51,11 @@ public class EmailVerificationService {
      * <p>틀렸을 때는 {@link VerificationAttemptRecorder}가 별도 트랜잭션으로 횟수를
      * 먼저 올린 뒤 예외를 던진다. 같은 트랜잭션에서 올리면 예외와 함께 롤백되어
      * 5회 제한이 영영 동작하지 않는다.
+     *
+     * <p>아래 {@code hasExceededAttempts} 검사만으로는 동시 요청을 막지 못한다.
+     * 두 요청이 같은 횟수를 읽고 둘 다 통과할 수 있기 때문이다. 실제 차단은
+     * 횟수를 올리는 UPDATE가 조건부로 수행하고, 이 검사는 맞는 번호를 들고 온
+     * 요청까지 막기 위해 남겨둔다.
      */
     @Transactional
     public EmailVerificationConfirmResponse confirm(EmailVerificationConfirmRequest request) {
@@ -89,40 +77,28 @@ public class EmailVerificationService {
             throw new BaseException(AuthErrorCode.VERIFICATION_EXPIRED);
         }
         if (!verification.matches(request.code())) {
-            attemptRecorder.record(verification.getEmailVerificationId());
-            throw new BaseException(AuthErrorCode.VERIFICATION_CODE_MISMATCH);
+            throw mismatchOrExceeded(verification.getEmailVerificationId());
         }
 
         verification.verify(now);
         return new EmailVerificationConfirmResponse(now.plus(properties.verifiedValidity()));
     }
 
-    private void checkResendCooldown(EmailVerification latest, LocalDateTime now) {
-        LocalDateTime availableAt = latest.getCreatedAt().plus(properties.resendCooldown());
-        if (now.isBefore(availableAt)) {
-            long remaining = Math.max(1, Duration.between(now, availableAt).toSeconds());
-            throw new BaseException(AuthErrorCode.VERIFICATION_RESEND_TOO_SOON,
-                    new RetryAfter(remaining));
-        }
-    }
-
-    private void checkDailyLimit(String email, LocalDateTime now) {
-        LocalDateTime from = now.minus(properties.dailyWindow());
-        long sent = verificationRepository
-                .countByEmailAndPurposeAndCreatedAtAfter(email, PURPOSE, from);
-        if (sent >= properties.dailyLimit()) {
-            throw new BaseException(AuthErrorCode.VERIFICATION_DAILY_LIMIT_EXCEEDED);
-        }
+    /**
+     * 틀린 횟수를 올려 보고, 올라가지 않았으면 이미 한도를 채운 것이다.
+     *
+     * <p>한도 검사와 증가를 UPDATE 한 번으로 묶었기 때문에, 같은 번호로 동시에
+     * 틀린 요청이 들어와도 허용되는 횟수를 넘겨 통과시키지 않는다.
+     */
+    private BaseException mismatchOrExceeded(Long verificationId) {
+        boolean counted = attemptRecorder.record(verificationId, properties.maxAttempts());
+        return counted
+                ? new BaseException(AuthErrorCode.VERIFICATION_CODE_MISMATCH)
+                : new BaseException(AuthErrorCode.VERIFICATION_ATTEMPT_EXCEEDED);
     }
 
     // 대소문자나 앞뒤 공백 때문에 같은 주소가 다르게 세어지지 않도록 맞춘다.
     private String normalize(String email) {
         return email.trim().toLowerCase();
-    }
-
-    private String buildBody(String code) {
-        return """
-                인증번호는 %s 입니다.
-                %d분 안에 입력해주세요.""".formatted(code, properties.expiry().toMinutes());
     }
 }

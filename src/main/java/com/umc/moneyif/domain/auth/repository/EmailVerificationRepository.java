@@ -20,11 +20,18 @@ public interface EmailVerificationRepository extends JpaRepository<EmailVerifica
             String email, VerificationPurpose purpose, LocalDateTime from);
 
     /**
-     * 틀린 횟수를 1 올린다. 읽고 더하는 방식이 아니라 UPDATE 한 번으로 처리해,
-     * 같은 번호에 동시에 틀린 요청이 들어와도 횟수가 누락되지 않는다.
+     * 아직 한도에 닿지 않았을 때만 틀린 횟수를 1 올린다.
+     *
+     * <p>한도 검사를 조건절에 넣어 검사와 증가를 한 문장으로 묶었다. 먼저 읽고
+     * 나서 올리면, 같은 번호로 동시에 틀린 요청들이 같은 횟수를 읽고 모두 통과해
+     * 허용된 횟수보다 많이 시도할 수 있다.
+     *
+     * @return 올린 행 수. 0이면 이미 한도를 채운 번호다
      */
     @Modifying
     @Query("update EmailVerification e set e.attemptCount = e.attemptCount + 1, "
-            + "e.updatedAt = :now where e.emailVerificationId = :id")
-    void increaseAttemptCount(@Param("id") Long id, @Param("now") LocalDateTime now);
+            + "e.updatedAt = :now where e.emailVerificationId = :id "
+            + "and e.attemptCount < :maxAttempts")
+    int increaseAttemptCount(@Param("id") Long id, @Param("maxAttempts") int maxAttempts,
+            @Param("now") LocalDateTime now);
 }

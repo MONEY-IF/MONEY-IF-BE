@@ -83,6 +83,7 @@ class EmailVerificationServiceTest {
     @AfterEach
     void clean() {
         jdbcTemplate.update("delete from email_verification where email = ?", EMAIL);
+        jdbcTemplate.update("delete from email_verification_lock where email = ?", EMAIL);
         memberRepository.findByEmail(EMAIL).ifPresent(memberRepository::delete);
         mail().bodies.clear();
         mail().shouldFail = false;
