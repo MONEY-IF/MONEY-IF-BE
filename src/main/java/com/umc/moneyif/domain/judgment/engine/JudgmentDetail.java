@@ -64,8 +64,17 @@ public record JudgmentDetail(
     public record GoalImpact(String goalName, LocalDate originalDate, LocalDate delayedDate) {
     }
 
-    /** 다음 정산의 모아 상태 예고. 실제 상태는 정산에서만 바뀐다. */
+    /**
+     * 저축 기간 하나의 모아 상태 예고. 실제 상태는 정산에서만 바뀐다.
+     * 저축이 줄어드는 가장 이른 기간을 예고하고, 줄어드는 기간이 없으면 이번 기간을 예고한다.
+     *
+     * @param savingDate              예고하는 기간의 저축일(마감일)
+     * @param currentStatus           지금 모아 상태
+     * @param expectedStatus          그 기간을 정산한 뒤의 예상 상태
+     * @param expectedAchievementRate 그 기간의 예상 지킴률
+     */
     public record MoaPreview(
+        LocalDate savingDate,
         MoaStatus currentStatus,
         MoaStatus expectedStatus,
         int expectedAchievementRate
@@ -87,11 +96,17 @@ public record JudgmentDetail(
     }
 
     /**
-     * @param maxAmount              저축을 지키는 최대 금액(C1)
-     * @param maxAmountWithoutSaving 저축을 멈출 때의 최대 금액(C2). 저축 침범이면 null
-     * @param effect                 maxAmount만큼 쓸 때의 결과
+     * @param keepingSaving  저축을 지키는 금액(C1). 기본으로 권한다.
+     * @param stoppingSaving 저축을 멈출 때의 금액(C2). 보조로 권한다. 저축 침범이거나 저축 목표가 없으면 null
      */
-    public record AmountAdjustment(long maxAmount, Long maxAmountWithoutSaving, Effect effect) {
+    public record AmountAdjustment(AmountOption keepingSaving, AmountOption stoppingSaving) {
+    }
+
+    /**
+     * @param maxAmount 쓸 수 있는 최대 금액. 한도를 그대로 담아 음수일 수 있고, 0 이하면 권할 수 없다.
+     * @param effect    maxAmount만큼 쓸 때의 결과. maxAmount가 0 이하면 null
+     */
+    public record AmountOption(long maxAmount, Effect effect) {
     }
 
     /**
@@ -106,11 +121,11 @@ public record JudgmentDetail(
     }
 
     /**
-     * 대안을 적용한 뒤의 비교값.
+     * 대안을 적용한 뒤의 비교값. 저축과 모아 상태는 {@link MoaPreview#savingDate()}와 같은 기간의 값이다.
      *
-     * @param expectedSavingAmount 이번 기간의 예상 저축액. 저축 목표가 없으면 null
+     * @param expectedSavingAmount 그 기간의 예상 저축액. 이미 기록한 금액을 포함한다. 저축 목표가 없으면 null
      * @param goalDate             모으는 목표의 달성일. 목표가 없거나 계산할 수 없으면 null
-     * @param expectedMoaStatus    다음 정산의 예상 모아 상태. 저축 목표가 없으면 null
+     * @param expectedMoaStatus    그 기간을 정산한 뒤의 예상 모아 상태. 저축 목표가 없으면 null
      */
     public record Effect(
         Long expectedSavingAmount,

@@ -17,7 +17,8 @@ class JudgmentResultTest {
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
     static Stream<JudgmentResult> results() {
-        return Stream.of(JudgmentResultFixture.safe(), JudgmentResultFixture.savingBreach());
+        return Stream.of(JudgmentResultFixture.safe(), JudgmentResultFixture.savingBreach(),
+                JudgmentResultFixture.floorBreach());
     }
 
     @ParameterizedTest

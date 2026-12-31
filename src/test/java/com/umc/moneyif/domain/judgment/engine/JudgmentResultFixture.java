@@ -2,6 +2,7 @@ package com.umc.moneyif.domain.judgment.engine;
 
 import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.Alternatives;
 import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.AmountAdjustment;
+import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.AmountOption;
 import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.BalanceSource;
 import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.DailyBalance;
 import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.Effect;
@@ -21,6 +22,7 @@ import java.util.List;
 public final class JudgmentResultFixture {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 12);
+    private static final LocalDate SAVING_DATE = LocalDate.of(2026, 11, 15);
     private static final LocalDate TROUGH_DATE = LocalDate.of(2026, 12, 9);
 
     private JudgmentResultFixture() {
@@ -31,7 +33,7 @@ public final class JudgmentResultFixture {
         return new JudgmentResult(JudgmentStatus.SAFE, 200_000, 320_000, 420_000, 0,
                 new JudgmentDetail(50_000L, 100_000, balanceSource(), dailyBalances(150_000),
                         new Trough(TROUGH_DATE, 300_000, 150_000), List.of(), null,
-                        new MoaPreview(MoaStatus.HEALTHY, MoaStatus.HEALTHY, 100), null));
+                        new MoaPreview(SAVING_DATE, MoaStatus.HEALTHY, MoaStatus.HEALTHY, 100), null));
     }
 
     /** 오늘 30만 원을 쓰는 저축 침범 판정. */
@@ -41,14 +43,35 @@ public final class JudgmentResultFixture {
         return new JudgmentResult(JudgmentStatus.SAVING_BREACH, 200_000, 320_000, 420_000, 100_000,
                 new JudgmentDetail(null, 100_000, balanceSource(), dailyBalances(300_000),
                         new Trough(TROUGH_DATE, 300_000, 0),
-                        List.of(new SavingCut(LocalDate.of(2026, 11, 15),
+                        List.of(new SavingCut(SAVING_DATE,
                                 300_000, 200_000, 100_000, 66)),
                         null,
-                        new MoaPreview(MoaStatus.HEALTHY, MoaStatus.HEALTHY, 66),
+                        new MoaPreview(SAVING_DATE, MoaStatus.HEALTHY, MoaStatus.HEALTHY, 66),
                         new Alternatives(
-                                new AmountAdjustment(200_000, null, savingKept),
+                                new AmountAdjustment(new AmountOption(200_000, savingKept), null),
                                 new Postponement(LocalDate.of(2027, 1, 10), savingKept),
                                 new SavingAdjustment(100_000, savingReduced))));
+    }
+
+    /**
+     * 오늘 40만 원을 쓰는 마지노선 침범 판정.
+     * 줄여야 하는 저축은 이번 기간만 담았다. 남은 금액을 다음 기간에 나누는 방법은 대가 계산에서 정한다.
+     */
+    public static JudgmentResult floorBreach() {
+        Effect savingKept = new Effect(300_000L, null, MoaStatus.HEALTHY);
+        Effect savingStopped = new Effect(180_000L, null, MoaStatus.HEALTHY);
+        return new JudgmentResult(JudgmentStatus.FLOOR_BREACH, 200_000, 320_000, 420_000, 200_000,
+                new JudgmentDetail(null, 100_000, balanceSource(), dailyBalances(400_000),
+                        new Trough(TROUGH_DATE, 300_000, -100_000),
+                        List.of(new SavingCut(SAVING_DATE, 300_000, 180_000, 120_000, 60)),
+                        null,
+                        new MoaPreview(SAVING_DATE, MoaStatus.HEALTHY, MoaStatus.HEALTHY, 60),
+                        new Alternatives(
+                                new AmountAdjustment(
+                                        new AmountOption(200_000, savingKept),
+                                        new AmountOption(320_000, savingStopped)),
+                                new Postponement(LocalDate.of(2027, 2, 10), savingKept),
+                                null)));
     }
 
     private static BalanceSource balanceSource() {
