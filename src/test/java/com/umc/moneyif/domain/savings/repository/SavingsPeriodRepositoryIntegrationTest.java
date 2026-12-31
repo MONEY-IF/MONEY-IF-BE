@@ -1,0 +1,117 @@
+package com.umc.moneyif.domain.savings.repository;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.umc.moneyif.domain.member.entity.Member;
+import com.umc.moneyif.domain.moa.entity.MoaStatus;
+import com.umc.moneyif.domain.savings.entity.SavingsPeriod;
+import com.umc.moneyif.domain.savings.entity.SavingsSettlement;
+import jakarta.persistence.EntityManager;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
+
+@SpringBootTest
+@Transactional
+class SavingsPeriodRepositoryIntegrationTest {
+
+    private static final LocalDate TODAY = LocalDate.of(2027, 1, 26);
+
+    @Autowired
+    private SavingsPeriodRepository repository;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    private Member member;
+
+    @BeforeEach
+    void setUp() {
+        member = newMember();
+    }
+
+    @Test
+    void returnsExpiredPeriodsOldestFirstRegardlessOfInsertionOrder() {
+        SavingsPeriod newer = period(member, TODAY.minusMonths(1), TODAY.minusDays(1), false, 300000L);
+        SavingsPeriod older = period(member, TODAY.minusMonths(2), TODAY.minusMonths(1).minusDays(1),
+                false, 300000L);
+
+        assertEquals(List.of(older.getSavingsPeriodId(), newer.getSavingsPeriodId()), pendingIds());
+    }
+
+    @Test
+    void excludesDeadlineTodayAndFuturePeriods() {
+        SavingsPeriod expired = period(member, TODAY.minusMonths(2), TODAY.minusMonths(1), false, 300000L);
+        period(member, TODAY.minusMonths(1).plusDays(1), TODAY, false, 300000L);
+        period(member, TODAY.plusDays(1), TODAY.plusMonths(1), false, 300000L);
+
+        assertEquals(List.of(expired.getSavingsPeriodId()), pendingIds());
+    }
+
+    @Test
+    void excludesRestAndZeroTargetPeriods() {
+        period(member, TODAY.minusMonths(1), TODAY.minusDays(1), true, 300000L);
+        period(member, TODAY.minusMonths(2), TODAY.minusMonths(1), false, 0L);
+
+        assertTrue(pendingIds().isEmpty());
+    }
+
+    @Test
+    void excludesSettledPeriodsAndOtherMembers() {
+        SavingsPeriod settled = period(member, TODAY.minusMonths(2), TODAY.minusMonths(1), false, 300000L);
+        entityManager.persist(SavingsSettlement.builder()
+                .savingsPeriod(settled)
+                .targetAmount(300000L)
+                .savedAmount(300000L)
+                .achievementRate(new BigDecimal("100.00"))
+                .experienceAmount(new BigDecimal("100.00"))
+                .statusBefore(MoaStatus.HEALTHY)
+                .statusAfter(MoaStatus.HEALTHY)
+                .settledAt(TODAY.atStartOfDay())
+                .build());
+        period(newMember(), TODAY.minusMonths(1), TODAY.minusDays(1), false, 300000L);
+        SavingsPeriod pending = period(member, TODAY.minusMonths(1), TODAY.minusDays(1), false, 300000L);
+
+        assertEquals(List.of(pending.getSavingsPeriodId()), pendingIds());
+    }
+
+    @Test
+    void returnsEmptyWhenMemberHasNoPeriods() {
+        assertTrue(pendingIds().isEmpty());
+    }
+
+    private List<Long> pendingIds() {
+        Long memberId = member.getMemberId();
+        entityManager.flush();
+        entityManager.clear();
+        return repository.findPendingSettlements(memberId, TODAY).stream()
+                .map(SavingsPeriod::getSavingsPeriodId)
+                .toList();
+    }
+
+    private Member newMember() {
+        Member result = Member.createLocal(UUID.randomUUID() + "@example.com", "test-hash", "pending");
+        entityManager.persist(result);
+        return result;
+    }
+
+    private SavingsPeriod period(Member owner, LocalDate start, LocalDate end, boolean rest, long target) {
+        SavingsPeriod result = SavingsPeriod.builder()
+                .member(owner)
+                .baseAmount(300000L)
+                .targetAmount(target)
+                .rest(rest)
+                .periodStartDate(start)
+                .periodEndDate(end)
+                .build();
+        entityManager.persist(result);
+        return result;
+    }
+}

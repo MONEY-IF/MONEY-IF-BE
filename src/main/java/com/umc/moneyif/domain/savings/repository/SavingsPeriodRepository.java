@@ -2,6 +2,7 @@ package com.umc.moneyif.domain.savings.repository;
 
 import com.umc.moneyif.domain.savings.entity.SavingsPeriod;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -20,4 +21,20 @@ public interface SavingsPeriodRepository extends JpaRepository<SavingsPeriod, Lo
             """)
     Optional<SavingsPeriod> findByMemberAndSavedOn(
             @Param("memberId") Long memberId, @Param("savedOn") LocalDate savedOn);
+
+    // 마감 당일은 제외하며, 정산 이력이 없는 유효 목표 기간만 오래된 순서로 조회한다.
+    @Query("""
+            select p from SavingsPeriod p
+            where p.member.memberId = :memberId
+              and p.periodEndDate < :today
+              and p.rest = false
+              and p.targetAmount > 0
+              and not exists (
+                  select s.savingsSettlementId from SavingsSettlement s
+                  where s.savingsPeriod = p
+              )
+            order by p.periodStartDate asc, p.savingsPeriodId asc
+            """)
+    List<SavingsPeriod> findPendingSettlements(
+            @Param("memberId") Long memberId, @Param("today") LocalDate today);
 }
