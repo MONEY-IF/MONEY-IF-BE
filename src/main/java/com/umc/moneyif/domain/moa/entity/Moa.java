@@ -16,6 +16,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Builder;
@@ -29,6 +30,8 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "moa")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Moa extends BaseEntity {
+
+    private static final BigDecimal MAX_TOTAL_EXPERIENCE = new BigDecimal("9999999999999.99");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -75,6 +78,30 @@ public class Moa extends BaseEntity {
         } catch (ArithmeticException exception) {
             throw new BaseException(ErrorResponseCode.BAD_REQUEST_ERROR);
         }
+    }
+
+    /** 계산된 한 기간의 정산 결과를 반영한다. 호출자는 회원 잠금을 먼저 획득해야 한다. */
+    public void applySettlement(BigDecimal experienceAmount, MoaStatus statusAfter) {
+        if (experienceAmount == null || experienceAmount.signum() < 0 || statusAfter == null) {
+            throw new BaseException(ErrorResponseCode.BAD_REQUEST_ERROR);
+        }
+        BigDecimal updatedExperience;
+        try {
+            updatedExperience = totalExperience.add(experienceAmount)
+                    .setScale(2, RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException exception) {
+            throw new BaseException(ErrorResponseCode.BAD_REQUEST_ERROR);
+        }
+        if (updatedExperience.compareTo(MAX_TOTAL_EXPERIENCE) > 0) {
+            throw new BaseException(ErrorResponseCode.BAD_REQUEST_ERROR);
+        }
+        // 검증이 끝난 뒤 함께 반영하여 실패 시 상태만 바뀌는 것을 막는다.
+        this.totalExperience = updatedExperience;
+        this.status = statusAfter;
+    }
+
+    public GrowthStage getGrowthStage() {
+        return GrowthStage.from(totalExperience);
     }
 }
 
