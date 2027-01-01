@@ -63,7 +63,7 @@ class SavingsSettlementServiceTest {
         assertEquals(oldest.getPeriodEndDate(), response.period().periodEndDate());
         assertEquals(300000L, response.period().targetAmount());
         assertEquals(250000L, response.period().savedAmount());
-        assertEquals(new BigDecimal("83.33"), response.period().achievementRate());
+        assertEquals(new BigDecimal("83"), response.period().achievementRate());
         verify(members).findByMemberId(1L);
         verify(periods).findPendingSettlements(1L, today);
         verify(records).sumAmountByPeriodId(10L);
@@ -91,7 +91,7 @@ class SavingsSettlementServiceTest {
         SavingsSettlementPendingResponse response = service.pending(1L);
 
         assertEquals(0L, response.period().savedAmount());
-        assertEquals(new BigDecimal("0.00"), response.period().achievementRate());
+        assertEquals(new BigDecimal("0"), response.period().achievementRate());
     }
 
     @Test
@@ -103,7 +103,7 @@ class SavingsSettlementServiceTest {
         SavingsSettlementPendingResponse response = service.pending(1L);
 
         assertEquals(330000L, response.period().savedAmount());
-        assertEquals(new BigDecimal("100.00"), response.period().achievementRate());
+        assertEquals(new BigDecimal("100"), response.period().achievementRate());
     }
 
     @Test

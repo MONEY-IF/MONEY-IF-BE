@@ -42,7 +42,7 @@ class SavingsSettlementControllerIntegrationTest {
     void passesTokenMemberIdToServiceAndReturnsPendingResponse() throws Exception {
         var period = new SavingsSettlementPendingResponse.Period(
                 10L, LocalDate.of(2026, 12, 26), LocalDate.of(2027, 1, 25),
-                300000L, 250000L, new BigDecimal("83.33"));
+                300000L, 250000L, new BigDecimal("83"));
         when(service.pending(1L)).thenReturn(new SavingsSettlementPendingResponse(true, 2, period));
 
         mvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, accessToken(1L)))
@@ -59,7 +59,7 @@ class SavingsSettlementControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.period.periodEndDate").value("2027-01-25"))
                 .andExpect(jsonPath("$.data.period.targetAmount").value(300000))
                 .andExpect(jsonPath("$.data.period.savedAmount").value(250000))
-                .andExpect(jsonPath("$.data.period.achievementRate").value(83.33))
+                .andExpect(jsonPath("$.data.period.achievementRate").value(83))
                 .andExpect(jsonPath("$.data.period.records").doesNotExist())
                 .andExpect(jsonPath("$.data.period.isFirstSettlement").doesNotExist());
 

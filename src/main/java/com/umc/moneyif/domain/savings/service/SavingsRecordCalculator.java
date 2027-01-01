@@ -17,7 +17,7 @@ public class SavingsRecordCalculator {
 
     // 작은 구간부터 확인해야 다음 미지급 구간까지 남은 금액을 찾을 수 있다.
     private static final List<Integer> MILESTONES = List.of(25, 50, 75, 100);
-    private static final BigDecimal HUNDRED = new BigDecimal("100.00");
+    private static final BigDecimal HUNDRED = new BigDecimal("100");
     // 구간당 지급 개수는 application.yaml의 정책값을 사용한다.
     private final int acornsPerMilestone;
 
@@ -65,14 +65,13 @@ public class SavingsRecordCalculator {
                 expectedRewardAcorn, amountToNextReward, List.copyOf(milestoneRewards));
     }
 
-    // 화면에 표시할 값만 소수 둘째 자리로 반올림하고 최대 100.00%로 제한한다.
     public BigDecimal achievementRate(SavingsPeriod period, long savedAmount) {
         if (period.isRest()) {
             return null;
         }
         return BigDecimal.valueOf(savedAmount)
                 .multiply(HUNDRED)
-                .divide(BigDecimal.valueOf(period.getTargetAmount()), 2, RoundingMode.HALF_UP)
+                .divide(BigDecimal.valueOf(period.getTargetAmount()), 0, RoundingMode.DOWN)
                 .min(HUNDRED);
     }
 

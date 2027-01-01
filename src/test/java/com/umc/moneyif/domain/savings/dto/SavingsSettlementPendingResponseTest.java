@@ -18,7 +18,7 @@ class SavingsSettlementPendingResponseTest {
     void serializesPendingPeriodWithoutIndividualRecords() {
         var period = new SavingsSettlementPendingResponse.Period(
                 1L, LocalDate.of(2026, 12, 26), LocalDate.of(2027, 1, 25),
-                300000L, 250000L, new BigDecimal("83.33"));
+                300000L, 250000L, new BigDecimal("83"));
 
         JsonNode json = mapper.readTree(mapper.writeValueAsString(
                 new SavingsSettlementPendingResponse(true, 2, period)));
@@ -31,7 +31,7 @@ class SavingsSettlementPendingResponseTest {
         assertEquals("2027-01-25", actualPeriod.get("periodEndDate").asText());
         assertEquals(300000L, actualPeriod.get("targetAmount").asLong());
         assertEquals(250000L, actualPeriod.get("savedAmount").asLong());
-        assertEquals(0, new BigDecimal("83.33").compareTo(
+        assertEquals(0, new BigDecimal("83").compareTo(
                 actualPeriod.get("achievementRate").decimalValue()));
         assertFalse(actualPeriod.has("isFirstSettlement"));
         assertFalse(actualPeriod.has("firstSettlement"));
@@ -54,7 +54,7 @@ class SavingsSettlementPendingResponseTest {
     void retainsZeroSavingsAndAchievementRate() {
         var period = new SavingsSettlementPendingResponse.Period(
                 2L, LocalDate.of(2027, 1, 26), LocalDate.of(2027, 2, 25),
-                300000L, 0L, new BigDecimal("0.00"));
+                300000L, 0L, new BigDecimal("0"));
 
         JsonNode json = mapper.readTree(mapper.writeValueAsString(
                 new SavingsSettlementPendingResponse(true, 1, period))).get("period");

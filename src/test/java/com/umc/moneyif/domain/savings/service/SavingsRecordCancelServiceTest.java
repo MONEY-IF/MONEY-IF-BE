@@ -91,7 +91,7 @@ class SavingsRecordCancelServiceTest {
         assertEquals(100L, response.recordId());
         assertEquals(10L, response.periodId());
         assertEquals(75000L, response.savedAmount());
-        assertEquals(new BigDecimal("25.00"), response.achievementRate());
+        assertEquals(new BigDecimal("25"), response.achievementRate());
         assertEquals(100L, response.acornBalance());
         assertEquals(new BigDecimal("150.00"), moa.getTotalExperience());
         assertEquals(MoaStatus.HEALTHY, moa.getStatus());
@@ -115,7 +115,7 @@ class SavingsRecordCancelServiceTest {
         SavingsRecordCancelResponse response = service.cancel(1L, 100L);
 
         assertEquals(0L, response.savedAmount());
-        assertEquals(new BigDecimal("0.00"), response.achievementRate());
+        assertEquals(new BigDecimal("0"), response.achievementRate());
         assertEquals(100L, response.acornBalance());
     }
 
@@ -135,7 +135,7 @@ class SavingsRecordCancelServiceTest {
     void capsRemainingAchievementRateAtHundred() {
         when(records.sumAmountByPeriodId(10L)).thenReturn(400000L);
 
-        assertEquals(new BigDecimal("100.00"), service.cancel(1L, 100L).achievementRate());
+        assertEquals(new BigDecimal("100"), service.cancel(1L, 100L).achievementRate());
     }
 
     @Test
