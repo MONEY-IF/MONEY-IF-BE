@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -36,22 +38,24 @@ class SavingsSettlementServiceTest {
     private final SavingsPeriodRepository periods = mock(SavingsPeriodRepository.class);
     private final SavingsRecordRepository records = mock(SavingsRecordRepository.class);
     private final SavingsPlanRepository plans = mock(SavingsPlanRepository.class);
+    private final SavingsPeriodSyncService syncService = mock(SavingsPeriodSyncService.class);
     private final Clock clock = Clock.fixed(
             Instant.parse("2027-01-25T15:00:00Z"), ZoneId.of("Asia/Seoul"));
     private final LocalDate today = LocalDate.of(2027, 1, 26);
     private final SavingsSettlementService service = new SavingsSettlementService(
-            members, periods, records, new SavingsRecordCalculator(20), clock, plans, new SavingsPeriodCalculator());
+            members, periods, records, new SavingsRecordCalculator(20), clock, plans,
+            new SavingsPeriodCalculator(), syncService);
 
     @BeforeEach
     void setUp() {
         when(plans.findByMember_MemberId(1L)).thenReturn(Optional.of(
                 SavingsPlan.builder().monthlyAmount(300000L).savingDay(25).monthEnd(false).build()));
-        when(members.findByMemberId(1L)).thenReturn(Optional.of(
+        when(members.findByMemberIdForUpdate(1L)).thenReturn(Optional.of(
                 Member.createLocal("pending@example.com", "test-hash", "pending")));
     }
 
     @Test
-    void returnsPreviousPeriodTotalWithoutWritingOrLocking() {
+    void locksAndPreparesPeriodsBeforeReturningPreviousPeriodTotal() {
         SavingsPeriod oldest = period(10L, LocalDate.of(2026, 11, 26));
         SavingsPeriod newer = period(11L, LocalDate.of(2026, 12, 26));
         when(periods.findPendingSettlements(1L, today)).thenReturn(List.of(oldest, newer));
@@ -65,11 +69,15 @@ class SavingsSettlementServiceTest {
         assertEquals(300000L, response.period().targetAmount());
         assertEquals(250000L, response.period().savedAmount());
         assertEquals(new BigDecimal("83"), response.period().achievementRate());
-        verify(members).findByMemberId(1L);
+        var order = inOrder(members, syncService, periods);
+        order.verify(members).findByMemberIdForUpdate(1L);
+        order.verify(syncService).sync(org.mockito.ArgumentMatchers.any(Member.class),
+                org.mockito.ArgumentMatchers.eq(today));
+        order.verify(periods).findPendingSettlements(1L, today);
         verify(periods).findPendingSettlements(1L, today);
         verify(records).sumAmountByPeriodId(11L);
         verify(plans).findByMember_MemberId(1L);
-        verifyNoMoreInteractions(members, periods, records, plans);
+        verifyNoMoreInteractions(members, periods, records, plans, syncService);
     }
 
     @Test
@@ -144,7 +152,7 @@ class SavingsSettlementServiceTest {
         Clock savingDayClock = Clock.fixed(savingDay.atStartOfDay(ZoneId.of("Asia/Seoul")).toInstant(),
                 ZoneId.of("Asia/Seoul"));
         var savingDayService = new SavingsSettlementService(members, periods, records,
-                new SavingsRecordCalculator(20), savingDayClock, plans, new SavingsPeriodCalculator());
+                new SavingsRecordCalculator(20), savingDayClock, plans, new SavingsPeriodCalculator(), syncService);
         when(periods.findPendingSettlements(1L, savingDay))
                 .thenReturn(List.of(period(10L, LocalDate.of(2026, 11, 26))));
 
@@ -159,7 +167,7 @@ class SavingsSettlementServiceTest {
         Clock marchClock = Clock.fixed(marchFirst.atStartOfDay(ZoneId.of("Asia/Seoul")).toInstant(),
                 ZoneId.of("Asia/Seoul"));
         var marchService = new SavingsSettlementService(members, periods, records,
-                new SavingsRecordCalculator(20), marchClock, plans, new SavingsPeriodCalculator());
+                new SavingsRecordCalculator(20), marchClock, plans, new SavingsPeriodCalculator(), syncService);
         when(plans.findByMember_MemberId(1L)).thenReturn(Optional.of(
                 SavingsPlan.builder().monthlyAmount(300000L).savingDay(31).monthEnd(false).build()));
         SavingsPeriod february = period(12L, LocalDate.of(2027, 2, 1));
@@ -174,7 +182,7 @@ class SavingsSettlementServiceTest {
         Clock februaryClock = Clock.fixed(februaryFirst.atStartOfDay(ZoneId.of("Asia/Seoul")).toInstant(),
                 ZoneId.of("Asia/Seoul"));
         var februaryService = new SavingsSettlementService(members, periods, records,
-                new SavingsRecordCalculator(20), februaryClock, plans, new SavingsPeriodCalculator());
+                new SavingsRecordCalculator(20), februaryClock, plans, new SavingsPeriodCalculator(), syncService);
         when(plans.findByMember_MemberId(1L)).thenReturn(Optional.of(
                 SavingsPlan.builder().monthlyAmount(300000L).monthEnd(true).build()));
         SavingsPeriod january = period(12L, LocalDate.of(2027, 1, 1));
@@ -188,16 +196,27 @@ class SavingsSettlementServiceTest {
         BaseException exception = assertThrows(BaseException.class, () -> service.pending(null));
 
         assertEquals(ErrorResponseCode.UNAUTHORIZED_REQUEST, exception.getBaseResponseCode());
-        verifyNoInteractions(members, periods, records, plans);
+        verifyNoInteractions(members, periods, records, plans, syncService);
     }
 
     @Test
     void rejectsUnknownMemberBeforeQueryingSavings() {
-        when(members.findByMemberId(2L)).thenReturn(Optional.empty());
+        when(members.findByMemberIdForUpdate(2L)).thenReturn(Optional.empty());
 
         BaseException exception = assertThrows(BaseException.class, () -> service.pending(2L));
 
         assertEquals(ErrorResponseCode.UNAUTHORIZED_REQUEST, exception.getBaseResponseCode());
+        verifyNoInteractions(periods, records, plans, syncService);
+    }
+
+    @Test
+    void preparationFailureStopsPendingQueries() {
+        BaseException failure = new BaseException(ErrorResponseCode.SERVER_ERROR);
+        doThrow(failure).when(syncService).sync(org.mockito.ArgumentMatchers.any(Member.class),
+                org.mockito.ArgumentMatchers.eq(today));
+
+        BaseException exception = assertThrows(BaseException.class, () -> service.pending(1L));
+        assertEquals(ErrorResponseCode.SERVER_ERROR, exception.getBaseResponseCode());
         verifyNoInteractions(periods, records, plans);
     }
 

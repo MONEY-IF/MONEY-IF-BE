@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -49,6 +50,7 @@ class SavingsRecordServiceTest {
     private final MoaRepository moas = mock(MoaRepository.class);
     private final GuideProgressRepository guides = mock(GuideProgressRepository.class);
     private final AcornTransactionRepository transactions = mock(AcornTransactionRepository.class);
+    private final SavingsPeriodSyncService syncService = mock(SavingsPeriodSyncService.class);
     private final LocalDate today = LocalDate.of(2026, 12, 29);
     private SavingsRecordService service;
 
@@ -56,10 +58,11 @@ class SavingsRecordServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-12-28T15:30:00Z"), ZoneId.of("Asia/Seoul"));
         service = new SavingsRecordService(members, plans, periods, records, settlements,
-                rewards, moas, guides, transactions, new SavingsRecordCalculator(20), clock);
+                rewards, moas, guides, transactions, new SavingsRecordCalculator(20), clock, syncService);
         Member member = Member.createLocal("preview@example.com", "test-hash", "preview");
+        ReflectionTestUtils.setField(member, "memberId", 1L);
         ReflectionTestUtils.setField(member, "createdAt", LocalDateTime.of(2026, 12, 29, 0, 0));
-        when(members.findByMemberId(1L)).thenReturn(Optional.of(member));
+        when(members.findByMemberIdForUpdate(1L)).thenReturn(Optional.of(member));
         when(plans.existsByMember_MemberId(1L)).thenReturn(true);
         SavingsPeriod period = period(LocalDate.of(2026, 12, 26), LocalDate.of(2027, 1, 25));
         when(periods.findByMemberAndSavedOn(eq(1L), any())).thenReturn(Optional.of(period));
@@ -68,7 +71,7 @@ class SavingsRecordServiceTest {
     }
 
     @Test
-    void previewsDateBeforeJoiningAndNeverSavesOrLocksMember() {
+    void locksAndPreparesPeriodForPreviewWithoutSavingRecordOrRewards() {
         LocalDate savedOn = LocalDate.of(2026, 12, 28);
         SavingsRecordPreviewResponse response = service.preview(1L, request(savedOn));
 
@@ -77,7 +80,10 @@ class SavingsRecordServiceTest {
         assertEquals(20, response.expectedRewardAcorn());
         assertEquals(50000L, response.amountToNextReward());
         verify(periods).findByMemberAndSavedOn(1L, savedOn);
-        verify(members, never()).findByMemberIdForUpdate(any());
+        var order = inOrder(members, syncService, periods);
+        order.verify(members).findByMemberIdForUpdate(1L);
+        order.verify(syncService).sync(any(Member.class), eq(today));
+        order.verify(periods).findByMemberAndSavedOn(1L, savedOn);
         verify(records, never()).save(any());
         verify(rewards, never()).save(any());
         verify(periods, never()).save(any());
@@ -114,7 +120,7 @@ class SavingsRecordServiceTest {
 
     @Test
     void rejectsUnknownMember() {
-        when(members.findByMemberId(1L)).thenReturn(Optional.empty());
+        when(members.findByMemberIdForUpdate(1L)).thenReturn(Optional.empty());
 
         assertError(1L, request(today), ErrorResponseCode.UNAUTHORIZED_REQUEST);
     }
@@ -128,6 +134,7 @@ class SavingsRecordServiceTest {
         assertError(1L, new SavingsRecordRequest(1L, null),
                 ErrorResponseCode.INVALID_HTTP_MESSAGE_BODY);
         verifyNoInteractions(records, rewards);
+        verifyNoInteractions(syncService);
     }
 
     @Test
@@ -135,6 +142,7 @@ class SavingsRecordServiceTest {
         assertError(1L, request(today.plusDays(1)), ErrorResponseCode.BAD_REQUEST_ERROR);
 
         verifyNoInteractions(records, rewards);
+        verifyNoInteractions(syncService);
     }
 
     @Test
@@ -142,6 +150,7 @@ class SavingsRecordServiceTest {
         when(plans.existsByMember_MemberId(1L)).thenReturn(false);
 
         assertError(1L, request(today), SavingsErrorCode.PLAN_NOT_FOUND);
+        verifyNoInteractions(syncService);
     }
 
     @Test

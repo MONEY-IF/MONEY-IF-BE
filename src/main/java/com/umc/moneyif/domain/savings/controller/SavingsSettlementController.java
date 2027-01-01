@@ -15,7 +15,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -58,16 +57,21 @@ public class SavingsSettlementController {
         return ResponseEntity.status(HttpStatus.CREATED).body(SuccessResponse.created(response));
     }
 
-    @GetMapping("/pending")
-    @Operation(summary = "정산 대상 및 저축 합계 조회",
-            description = "정산 전 기록 보충을 위한 직전 저축 기간의 합계를 조회합니다. "
+    @PostMapping("/pending")
+    @Operation(summary = "저축 정산 준비",
+            description = "앱의 저축 진입 흐름에서 기록 보충·등록 전에 호출합니다. 요청 본문은 없습니다. "
+                    + "회원 잠금 아래 누락된 저축 기간을 현재까지 준비하고 직전 기간의 합계를 반환합니다. "
                     + "쉬는 기간과 목표 금액이 없는 기간은 대상에서 제외합니다. "
                     + "직전 기간이 대상이 아니거나 생성되지 않았으면 period는 null이며, "
                     + "더 오래된 기간으로 대체하지 않습니다. 팝업은 period가 있을 때 표시합니다. "
                     + "period가 null이어도 오래된 미정산 기간이 있을 수 있으므로 일괄 정산 POST를 호출합니다. "
-                    + "조회로 데이터를 변경하지 않습니다.")
+                    + "쉬는 기간 종료 후에도 호출해야 현재 기간을 준비할 수 있습니다. "
+                    + "반복 호출해도 기간을 중복 생성하지 않습니다. 정산·경험치·보상은 반영하지 않습니다.",
+            parameters = @Parameter(name = "Authorization", in = ParameterIn.HEADER,
+                    required = true, description = "Bearer {accessToken}",
+                    schema = @Schema(type = "string")))
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "조회 성공. 대상이 없어도 정상 응답"),
+            @ApiResponse(responseCode = "200", description = "기간 준비 및 직전 기간 확인 완료. 대상이 없으면 period=null"),
             @ApiResponse(responseCode = "401", description = "토큰 누락·만료·유효하지 않음 또는 회원 정보 없음"),
             @ApiResponse(responseCode = "500", description = "서버 내부 오류")
     })

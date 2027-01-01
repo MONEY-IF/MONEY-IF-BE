@@ -34,7 +34,9 @@ public class SavingsRecordController {
 
     @PostMapping("/preview")
     @Operation(summary = "저축 기록 미리보기",
-            description = "기록을 저장하지 않고 기간 저축 합계, 지킴률과 예상 구간 보상을 계산합니다.")
+            description = "필요한 저축 기간을 먼저 준비한 뒤 기간 합계·지킴률·예상 구간 보상을 계산합니다. "
+                    + "정산 준비 API를 먼저 호출할 필요는 없습니다. "
+                    + "기간은 생성될 수 있지만 기록·보상·가이드 완료·모아 경험치와 상태는 변경하지 않습니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "저축 기록 미리보기 성공"),
             @ApiResponse(responseCode = "400", description = "입력값 오류 또는 기록 불가능한 기간"),
@@ -52,7 +54,9 @@ public class SavingsRecordController {
 
     @PostMapping
     @Operation(summary = "저축 기록 등록",
-            description = "실제 저축일이 속한 기간에 기록을 저장하고 구간 보상과 시작 가이드 보상을 반영합니다.")
+            description = "필요한 저축 기간을 먼저 준비하고 실제 저축일이 속한 기간에 기록을 저장합니다. "
+                    + "정산 준비 API를 먼저 호출할 필요는 없습니다. "
+                    + "구간 보상과 시작 가이드 보상을 반영하며, 실패 시 기간 생성도 함께 롤백됩니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "저축 기록 저장 및 보상 반영 성공"),
             @ApiResponse(responseCode = "400", description = "입력값 오류 또는 기록 불가능한 기간"),

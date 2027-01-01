@@ -152,7 +152,7 @@ class SavingsSettlementControllerIntegrationTest {
                 300000L, 250000L, new BigDecimal("83"));
         when(service.pending(1L)).thenReturn(new SavingsSettlementPendingResponse(period));
 
-        mvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, accessToken(1L)))
+        mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, accessToken(1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.isSuccess").value(true))
                 .andExpect(jsonPath("$.code").value("GLOBAL_200"))
@@ -177,7 +177,7 @@ class SavingsSettlementControllerIntegrationTest {
     void returns200AndNullPeriodWhenNoPendingSettlement() throws Exception {
         when(service.pending(2L)).thenReturn(SavingsSettlementPendingResponse.empty());
 
-        mvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, accessToken(2L)))
+        mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, accessToken(2L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.hasPendingSettlement").doesNotExist())
                 .andExpect(jsonPath("$.data.pendingCount").doesNotExist())
@@ -188,7 +188,7 @@ class SavingsSettlementControllerIntegrationTest {
 
     @Test
     void rejectsMissingTokenBeforeService() throws Exception {
-        mvc.perform(get(URL))
+        mvc.perform(post(URL))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.isSuccess").value(false))
                 .andExpect(jsonPath("$.code").value("AUTH_401_5"));
@@ -200,7 +200,7 @@ class SavingsSettlementControllerIntegrationTest {
     void returnsOnlyNullPeriodWhenNoPopupTargetExists() throws Exception {
         when(service.pending(1L)).thenReturn(SavingsSettlementPendingResponse.empty());
 
-        mvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, accessToken(1L)))
+        mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, accessToken(1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.hasPendingSettlement").doesNotExist())
                 .andExpect(jsonPath("$.data.pendingCount").doesNotExist())
@@ -211,7 +211,7 @@ class SavingsSettlementControllerIntegrationTest {
 
     @Test
     void rejectsInvalidTokenBeforeService() throws Exception {
-        mvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, "Bearer not.a.real.token"))
+        mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, "Bearer not.a.real.token"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_401_2"));
 
@@ -220,7 +220,7 @@ class SavingsSettlementControllerIntegrationTest {
 
     @Test
     void rejectsRefreshTokenBeforeService() throws Exception {
-        mvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION,
+        mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION,
                         "Bearer " + jwtProvider.issueRefreshToken(1L)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_401_3"));
@@ -232,9 +232,24 @@ class SavingsSettlementControllerIntegrationTest {
     void returnsGlobalUnauthorizedWhenServiceRejectsUnknownMember() throws Exception {
         when(service.pending(3L)).thenThrow(new BaseException(ErrorResponseCode.UNAUTHORIZED_REQUEST));
 
-        mvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, accessToken(3L)))
+        mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, accessToken(3L)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(ErrorResponseCode.UNAUTHORIZED_REQUEST.getCode()));
+    }
+
+    @Test
+    void oldGetMethodDoesNotPreparePeriods() throws Exception {
+        mvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, accessToken(1L)))
+                .andExpect(status().isMethodNotAllowed());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void preparationFailureUsesGlobalErrorResponse() throws Exception {
+        when(service.pending(1L)).thenThrow(new BaseException(ErrorResponseCode.SERVER_ERROR));
+        mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, accessToken(1L)))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value(ErrorResponseCode.SERVER_ERROR.getCode()));
     }
 
     private String accessToken(Long memberId) {

@@ -209,6 +209,27 @@ class SavingsSettlementExecutionIntegrationTest {
         assertMoa(other.memberId(), "0", "HEALTHY", 80L);
     }
 
+    @Test
+    void registrationRewardFailureRollsBackNewPeriodsAndRestReservation() {
+        long initialBalance = Long.MAX_VALUE - 10;
+        Fixture fixture = fixture(initialBalance, true);
+
+        BaseException exception = assertThrows(BaseException.class,
+                () -> recordService.create(fixture.memberId(),
+                        new SavingsRecordRequest(100L, LocalDate.of(2027, 4, 1))));
+
+        assertEquals(ErrorResponseCode.BAD_REQUEST_ERROR, exception.getBaseResponseCode());
+        assertEquals(2, count("savings_period", fixture.memberId()));
+        assertEquals(2, recordCount(fixture.memberId()));
+        assertEquals(0, count("reward_grant", fixture.memberId()));
+        assertEquals(0, count("acorn_transaction", fixture.memberId()));
+        assertEquals(0, settlementCount(fixture.memberId()));
+        assertEquals(Boolean.TRUE, jdbc.queryForObject(
+                "SELECT next_is_rest FROM savings_plan WHERE member_id = ?",
+                Boolean.class, fixture.memberId()));
+        assertMoa(fixture.memberId(), "0", "HEALTHY", initialBalance);
+    }
+
     private Fixture fixture(long balance, boolean nextRest) {
         return transaction().execute(status -> {
             Member member = Member.createLocal(UUID.randomUUID() + "@example.com", "test-hash", "settledb");

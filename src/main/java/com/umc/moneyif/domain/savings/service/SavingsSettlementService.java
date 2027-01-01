@@ -1,5 +1,6 @@
 package com.umc.moneyif.domain.savings.service;
 
+import com.umc.moneyif.domain.member.entity.Member;
 import com.umc.moneyif.domain.member.repository.MemberRepository;
 import com.umc.moneyif.domain.savings.dto.SavingsSettlementPendingResponse;
 import com.umc.moneyif.domain.savings.entity.SavingsPeriod;
@@ -26,14 +27,19 @@ public class SavingsSettlementService {
     private final Clock clock;
     private final SavingsPlanRepository planRepository;
     private final SavingsPeriodCalculator periodCalculator;
+    private final SavingsPeriodSyncService periodSyncService;
 
-    @Transactional(readOnly = true)
+    @Transactional
     public SavingsSettlementPendingResponse pending(Long memberId) {
-        if (memberId == null || memberRepository.findByMemberId(memberId).isEmpty()) {
+        if (memberId == null) {
             throw new BaseException(ErrorResponseCode.UNAUTHORIZED_REQUEST);
         }
+        Member member = memberRepository.findByMemberIdForUpdate(memberId)
+                .orElseThrow(() -> new BaseException(ErrorResponseCode.UNAUTHORIZED_REQUEST));
 
         LocalDate today = LocalDate.now(clock);
+        // 기록 보충 전에 직전·현재 기간을 준비한 뒤 정산 전 확인 대상을 조회한다.
+        periodSyncService.sync(member, today);
         List<SavingsPeriod> periods = periodRepository.findPendingSettlements(memberId, today);
         if (periods.isEmpty()) {
             return SavingsSettlementPendingResponse.empty();
