@@ -4,10 +4,10 @@ import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.Alternatives;
 import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.AmountAdjustment;
 import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.AmountOption;
 import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.BalanceSource;
-import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.DailyBalance;
 import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.Effect;
 import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.MoaPreview;
 import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.Postponement;
+import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.PurchaseDailyBalance;
 import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.SavingAdjustment;
 import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.SavingCut;
 import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.Trough;
@@ -78,10 +78,10 @@ public final class JudgmentResultFixture {
         return new BalanceSource(690_000, TODAY);
     }
 
-    private static List<DailyBalance> dailyBalances(long amount) {
+    private static List<PurchaseDailyBalance> dailyBalances(long amount) {
         return List.of(
-                new DailyBalance(TODAY, 690_000, 690_000 - amount),
-                new DailyBalance(TROUGH_DATE, 300_000, 300_000 - amount),
-                new DailyBalance(LocalDate.of(2026, 12, 10), 990_000, 990_000 - amount));
+                new PurchaseDailyBalance(TODAY, 690_000, 690_000 - amount),
+                new PurchaseDailyBalance(TROUGH_DATE, 300_000, 300_000 - amount),
+                new PurchaseDailyBalance(LocalDate.of(2026, 12, 10), 990_000, 990_000 - amount));
     }
 }

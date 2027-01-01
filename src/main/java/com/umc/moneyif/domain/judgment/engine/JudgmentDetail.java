@@ -22,7 +22,7 @@ public record JudgmentDetail(
     Long margin,
     long floorAmount,
     BalanceSource balanceSource,
-    List<DailyBalance> dailyBalances,
+    List<PurchaseDailyBalance> dailyBalances,
     Trough trough,
     List<SavingCut> savingCuts,
     GoalImpact goalImpact,
@@ -34,8 +34,8 @@ public record JudgmentDetail(
     public record BalanceSource(long balance, LocalDate enteredOn) {
     }
 
-    /** 저축을 계획대로 할 때의 하루 마감 잔액. */
-    public record DailyBalance(LocalDate date, long withoutPurchase, long withPurchase) {
+    /** 저축을 계획대로 할 때, 소비하지 않은 경우와 소비한 경우의 하루 마감 잔액. */
+    public record PurchaseDailyBalance(LocalDate date, long withoutPurchase, long withPurchase) {
     }
 
     /** 가장 낮은 날과 그날의 하루 마감 잔액. */
