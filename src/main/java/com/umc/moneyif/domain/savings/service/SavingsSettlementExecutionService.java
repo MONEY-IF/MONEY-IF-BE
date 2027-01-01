@@ -8,10 +8,8 @@ import com.umc.moneyif.domain.moa.entity.MoaStatus;
 import com.umc.moneyif.domain.moa.repository.MoaRepository;
 import com.umc.moneyif.domain.savings.dto.SavingsSettlementResponse;
 import com.umc.moneyif.domain.savings.entity.SavingsPeriod;
-import com.umc.moneyif.domain.savings.entity.SavingsPlan;
 import com.umc.moneyif.domain.savings.entity.SavingsSettlement;
 import com.umc.moneyif.domain.savings.repository.SavingsPeriodRepository;
-import com.umc.moneyif.domain.savings.repository.SavingsPlanRepository;
 import com.umc.moneyif.global.exception.BaseException;
 import com.umc.moneyif.global.response.code.ErrorResponseCode;
 import java.math.BigDecimal;
@@ -27,9 +25,8 @@ public class SavingsSettlementExecutionService {
 
     private final MemberRepository memberRepository;
     private final MoaRepository moaRepository;
-    private final SavingsPlanRepository planRepository;
     private final SavingsPeriodRepository periodRepository;
-    private final SavingsPeriodCalculator periodCalculator;
+    private final SavingsPeriodSyncService periodSyncService;
     private final SavingsSettlementProcessor processor;
     private final Clock clock;
 
@@ -47,8 +44,7 @@ public class SavingsSettlementExecutionService {
         MoaStatus statusBefore = moa.getStatus();
         GrowthStage stageBefore = moa.getGrowthStage();
 
-        planRepository.findByMember_MemberId(memberId)
-                .ifPresent(plan -> createMissingPeriods(member, plan, today));
+        periodSyncService.sync(member, today);
 
         int count = 0;
         BigDecimal experience = BigDecimal.ZERO;
@@ -88,26 +84,4 @@ public class SavingsSettlementExecutionService {
                 stageAfter.experienceToNextStage(moa.getTotalExperience()));
     }
 
-    private void createMissingPeriods(Member member, SavingsPlan plan, LocalDate today) {
-        if (plan.getMonthlyAmount() <= 0) {
-            return;
-        }
-        SavingsPeriod latest = periodRepository
-                .findFirstByMember_MemberIdOrderByPeriodEndDateDescSavingsPeriodIdDesc(member.getMemberId())
-                .orElseThrow(() -> new BaseException(ErrorResponseCode.SERVER_ERROR));
-        // 현재 진행할 기간까지 생성한다. 마감일 당일은 아직 정산하지 않는다.
-        while (latest.getPeriodEndDate().isBefore(today)) {
-            var dates = periodCalculator.calculateNextPeriod(latest.getPeriodEndDate(),
-                    plan.getSavingDay(), plan.isMonthEnd());
-            boolean rest = plan.consumeNextRest();
-            latest = periodRepository.save(SavingsPeriod.builder()
-                    .member(member)
-                    .baseAmount(plan.getMonthlyAmount())
-                    .targetAmount(rest ? 0L : plan.getMonthlyAmount())
-                    .rest(rest)
-                    .periodStartDate(dates.startDate())
-                    .periodEndDate(dates.endDate())
-                    .build());
-        }
-    }
 }
