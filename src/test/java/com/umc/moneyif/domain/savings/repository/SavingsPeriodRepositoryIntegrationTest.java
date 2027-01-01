@@ -87,6 +87,29 @@ class SavingsPeriodRepositoryIntegrationTest {
         assertTrue(pendingIds().isEmpty());
     }
 
+    @Test
+    void findsLatestCreatedPeriodForOnlyRequestedMemberIncludingRestPeriod() {
+        period(member, TODAY.minusMonths(2), TODAY.minusMonths(1), false, 300000L);
+        SavingsPeriod latest = period(member, TODAY.plusDays(1), TODAY.plusMonths(1), true, 0L);
+        // 생성 ID가 더 커도 마감일이 과거라면 최신 기간이 아니다.
+        period(member, TODAY.minusMonths(1).plusDays(1), TODAY, false, 300000L);
+        period(newMember(), TODAY.plusMonths(2), TODAY.plusMonths(3), false, 300000L);
+        Long memberId = member.getMemberId();
+        Long latestId = latest.getSavingsPeriodId();
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals(latestId, repository
+                .findFirstByMember_MemberIdOrderByPeriodEndDateDescSavingsPeriodIdDesc(memberId)
+                .orElseThrow().getSavingsPeriodId());
+    }
+
+    @Test
+    void returnsEmptyLatestPeriodWhenMemberHasNoPeriods() {
+        assertTrue(repository.findFirstByMember_MemberIdOrderByPeriodEndDateDescSavingsPeriodIdDesc(
+                member.getMemberId()).isEmpty());
+    }
+
     private List<Long> pendingIds() {
         Long memberId = member.getMemberId();
         entityManager.flush();

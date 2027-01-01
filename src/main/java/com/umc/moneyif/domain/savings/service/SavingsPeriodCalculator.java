@@ -21,6 +21,14 @@ public class SavingsPeriodCalculator {
         return new PeriodDates(startDate, endDate);
     }
 
+    /** 현재 날짜가 아닌 직전 마감일을 기준으로 한 기간씩 이어서 계산한다. */
+    public PeriodDates calculateNextPeriod(LocalDate previousEndDate,
+            Integer savingDay, boolean monthEnd) {
+        YearMonth nextEndMonth = YearMonth.from(previousEndDate).plusMonths(1);
+        return new PeriodDates(previousEndDate.plusDays(1),
+                savingDate(nextEndMonth, savingDay, monthEnd));
+    }
+
     private LocalDate savingDate(YearMonth month, Integer savingDay, boolean monthEnd) {
         // 29~31일처럼 해당 월에 없는 날짜는 그 달 말일로 보정함
         return monthEnd ? month.atEndOfMonth()

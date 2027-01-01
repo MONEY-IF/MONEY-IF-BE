@@ -10,6 +10,10 @@ import org.springframework.data.repository.query.Param;
 
 public interface SavingsPeriodRepository extends JpaRepository<SavingsPeriod, Long> {
 
+    // 정산·쉬기 여부와 무관하게 마지막 생성 기간 다음부터 누락된 기간을 이어 만든다.
+    Optional<SavingsPeriod> findFirstByMember_MemberIdOrderByPeriodEndDateDescSavingsPeriodIdDesc(
+            Long memberId);
+
     /**
      * 본인의 기간 중 실제 저축일이 속한 기간을 조회한다. 시작일과 마감일을 모두 포함한다.
      * 가입일 조건을 두지 않으므로 첫 기간 안의 가입 전 저축 날짜도 조회할 수 있다.
