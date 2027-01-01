@@ -219,6 +219,39 @@ class EmailVerificationConfirmConcurrencyTest {
     }
 
     @Test
+    @DisplayName("맞는 번호를 읽은 직후 다른 요청이 먼저 인증하면, 웹 요청에서도 이미 인증된 것으로 거부된다")
+    void rejectsAsAlreadyVerifiedWhenOtherRequestVerifiedMeanwhile() throws Exception {
+        service.send(new EmailVerificationRequest(EMAIL));
+        String correctCode = SENT_CODES.get(EMAIL);
+        long id = latestId();
+
+        // 두 요청이 모두 인증 전 상태를 읽고, 다른 쪽이 먼저 인증을 마친 상황을 만든다.
+        // 뒤 요청은 UPDATE 0행으로 떨어져 다시 읽어 이유를 고르는데, open-in-view가 요청 내내
+        // 같은 영속성 컨텍스트를 쥐고 있으면 처음 읽은 옛 엔티티가 그대로 돌아온다.
+        // 서비스를 직접 부르면 open-in-view가 없어 재현되지 않으므로 HTTP로 보낸다.
+        AFTER_READ.set(() -> {
+            Thread other = new Thread(() -> jdbcTemplate.update(
+                    "update email_verification set verified_at = now() where email_verification_id = ?",
+                    id));
+            other.start();
+            try {
+                other.join();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+
+        String body = mockMvc.perform(post("/api/auth/email-verifications/confirm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","code":"%s"}""".formatted(EMAIL, correctCode)))
+                .andReturn().getResponse().getContentAsString();
+
+        assertTrue(body.contains("\"code\":\"AUTH_400_1\""),
+                "이미 인증된 번호인데 다른 이유로 거부됐다. 응답=" + body);
+    }
+
+    @Test
     @DisplayName("맞는 번호를 읽은 직후 5회가 채워지면 인증되지 않고 횟수도 덮이지 않는다")
     void doesNotVerifyOrResetCountWhenLimitReachedMeanwhile() {
         service.send(new EmailVerificationRequest(EMAIL));

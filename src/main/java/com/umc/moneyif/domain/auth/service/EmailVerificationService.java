@@ -82,7 +82,7 @@ public class EmailVerificationService {
 
         Long id = verification.getEmailVerificationId();
         if (!completer.complete(id, properties.maxAttempts(), now)) {
-            throw whyNotCompleted(email);
+            throw whyNotCompleted(id);
         }
         return new EmailVerificationConfirmResponse(now.plus(properties.verifiedValidity()));
     }
@@ -111,9 +111,13 @@ public class EmailVerificationService {
      *
      * <p>같은 번호로 두 번 눌러 다른 요청이 먼저 인증했다면, 이미 인증을 마친 번호를
      * 다시 쓸 때와 같은 응답을 준다. 그게 아니면 그사이 한도가 찬 것이다.
+     *
+     * <p>{@link #findLatest}로 다시 읽으면 안 된다. 웹 요청에서는 처음 읽은 옛 엔티티가
+     * 돌아와 항상 인증 전으로 보이고, 그사이 재발송됐다면 다른 번호를 보게 된다.
+     * 방금 UPDATE가 실패한 그 행의 지금 상태를 본다.
      */
-    private BaseException whyNotCompleted(String email) {
-        return findLatest(email).isVerified()
+    private BaseException whyNotCompleted(Long verificationId) {
+        return verificationRepository.existsByEmailVerificationIdAndVerifiedAtIsNotNull(verificationId)
                 ? new BaseException(AuthErrorCode.VERIFICATION_NOT_FOUND)
                 : new BaseException(AuthErrorCode.VERIFICATION_ATTEMPT_EXCEEDED);
     }

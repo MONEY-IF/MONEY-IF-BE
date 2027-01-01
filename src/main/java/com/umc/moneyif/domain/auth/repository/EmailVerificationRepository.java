@@ -50,4 +50,13 @@ public interface EmailVerificationRepository extends JpaRepository<EmailVerifica
             + "and e.attemptCount < :maxAttempts and e.verifiedAt is null")
     int markVerified(@Param("id") Long id, @Param("maxAttempts") int maxAttempts,
             @Param("now") LocalDateTime now);
+
+    /**
+     * 지금 DB 기준으로 인증을 마쳤는지.
+     *
+     * <p>엔티티를 다시 조회하면 안 된다. open-in-view가 요청 내내 같은 영속성 컨텍스트를
+     * 쥐고 있어, 같은 행을 다시 읽어도 처음 읽은 옛 엔티티가 그대로 돌아온다. 엔티티가
+     * 아닌 값을 조회하면 매번 DB를 본다.
+     */
+    boolean existsByEmailVerificationIdAndVerifiedAtIsNotNull(Long id);
 }
