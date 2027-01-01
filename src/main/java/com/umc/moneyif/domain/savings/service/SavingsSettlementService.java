@@ -4,6 +4,7 @@ import com.umc.moneyif.domain.member.repository.MemberRepository;
 import com.umc.moneyif.domain.savings.dto.SavingsSettlementPendingResponse;
 import com.umc.moneyif.domain.savings.entity.SavingsPeriod;
 import com.umc.moneyif.domain.savings.repository.SavingsPeriodRepository;
+import com.umc.moneyif.domain.savings.repository.SavingsPlanRepository;
 import com.umc.moneyif.domain.savings.repository.SavingsRecordRepository;
 import com.umc.moneyif.global.exception.BaseException;
 import com.umc.moneyif.global.response.code.ErrorResponseCode;
@@ -23,6 +24,8 @@ public class SavingsSettlementService {
     private final SavingsRecordRepository recordRepository;
     private final SavingsRecordCalculator calculator;
     private final Clock clock;
+    private final SavingsPlanRepository planRepository;
+    private final SavingsPeriodCalculator periodCalculator;
 
     @Transactional(readOnly = true)
     public SavingsSettlementPendingResponse pending(Long memberId) {
@@ -30,13 +33,25 @@ public class SavingsSettlementService {
             throw new BaseException(ErrorResponseCode.UNAUTHORIZED_REQUEST);
         }
 
-        List<SavingsPeriod> periods = periodRepository.findPendingSettlements(
-                memberId, LocalDate.now(clock));
+        LocalDate today = LocalDate.now(clock);
+        List<SavingsPeriod> periods = periodRepository.findPendingSettlements(memberId, today);
         if (periods.isEmpty()) {
             return SavingsSettlementPendingResponse.empty();
         }
 
-        SavingsPeriod period = periods.getFirst();
+        // 직전 기간이 제외됐거나 생성되지 않았어도 더 오래된 기간으로 대체하지 않는다.
+        SavingsPeriod period = planRepository.findByMember_MemberId(memberId)
+                .flatMap(plan -> {
+                    LocalDate previousEndDate = periodCalculator.calculateFirstPeriod(
+                            today, plan.getSavingDay(), plan.isMonthEnd()).startDate().minusDays(1);
+                    return periods.stream()
+                            .filter(candidate -> candidate.getPeriodEndDate().equals(previousEndDate))
+                            .findFirst();
+                })
+                .orElse(null);
+        if (period == null) {
+            return new SavingsSettlementPendingResponse(true, periods.size(), null);
+        }
         long savedAmount = recordRepository.sumAmountByPeriodId(period.getSavingsPeriodId());
         return new SavingsSettlementPendingResponse(true, periods.size(),
                 new SavingsSettlementPendingResponse.Period(

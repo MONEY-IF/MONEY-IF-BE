@@ -90,6 +90,19 @@ class SavingsSettlementControllerIntegrationTest {
     }
 
     @Test
+    void returnsBacklogCountWithNullPeriodWhenNoPopupTargetExists() throws Exception {
+        when(service.pending(1L)).thenReturn(new SavingsSettlementPendingResponse(true, 2, null));
+
+        mvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, accessToken(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.hasPendingSettlement").value(true))
+                .andExpect(jsonPath("$.data.pendingCount").value(2))
+                .andExpect(jsonPath("$.data.period").value(nullValue()));
+
+        verify(service).pending(1L);
+    }
+
+    @Test
     void rejectsInvalidTokenBeforeService() throws Exception {
         mvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, "Bearer not.a.real.token"))
                 .andExpect(status().isUnauthorized())
