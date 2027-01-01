@@ -53,6 +53,9 @@ class SavingsPeriodRepositoryIntegrationTest {
         period(member, TODAY.plusDays(1), TODAY.plusMonths(1), false, 300000L);
 
         assertEquals(List.of(expired.getSavingsPeriodId()), pendingIds());
+        assertTrue(repository.findPendingSettlementByEndDate(member.getMemberId(), TODAY, TODAY).isEmpty());
+        assertTrue(repository.findPendingSettlementByEndDate(
+                member.getMemberId(), TODAY.plusMonths(1), TODAY).isEmpty());
     }
 
     @Test
@@ -61,6 +64,10 @@ class SavingsPeriodRepositoryIntegrationTest {
         period(member, TODAY.minusMonths(2), TODAY.minusMonths(1), false, 0L);
 
         assertTrue(pendingIds().isEmpty());
+        assertTrue(repository.findPendingSettlementByEndDate(
+                member.getMemberId(), TODAY.minusDays(1), TODAY).isEmpty());
+        assertTrue(repository.findPendingSettlementByEndDate(
+                member.getMemberId(), TODAY.minusMonths(1), TODAY).isEmpty());
     }
 
     @Test
@@ -80,11 +87,46 @@ class SavingsPeriodRepositoryIntegrationTest {
         SavingsPeriod pending = period(member, TODAY.minusMonths(1), TODAY.minusDays(1), false, 300000L);
 
         assertEquals(List.of(pending.getSavingsPeriodId()), pendingIds());
+        assertTrue(repository.findPendingSettlementByEndDate(
+                member.getMemberId(), TODAY.minusMonths(1), TODAY).isEmpty());
+        assertEquals(pending.getSavingsPeriodId(), repository.findPendingSettlementByEndDate(
+                member.getMemberId(), TODAY.minusDays(1), TODAY).orElseThrow().getSavingsPeriodId());
     }
 
     @Test
     void returnsEmptyWhenMemberHasNoPeriods() {
         assertTrue(pendingIds().isEmpty());
+        assertTrue(repository.findPendingSettlementByEndDate(
+                member.getMemberId(), TODAY.minusDays(1), TODAY).isEmpty());
+    }
+
+    @Test
+    void returnsOnlyRequestedDeadlineInsteadOfLoadingOrFallingBackToOlderPeriods() {
+        period(member, TODAY.minusMonths(2), TODAY.minusMonths(1), false, 300000L);
+        SavingsPeriod previous = period(member, TODAY.minusMonths(1).plusDays(1),
+                TODAY.minusDays(1), false, 300000L);
+        period(newMember(), TODAY.minusMonths(1), TODAY.minusDays(1), false, 300000L);
+        Long memberId = member.getMemberId();
+        Long previousId = previous.getSavingsPeriodId();
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals(previousId, repository.findPendingSettlementByEndDate(
+                memberId, TODAY.minusDays(1), TODAY).orElseThrow().getSavingsPeriodId());
+        assertTrue(repository.findPendingSettlementByEndDate(
+                memberId, TODAY.minusDays(2), TODAY).isEmpty());
+    }
+
+    @Test
+    void doesNotUseOtherMembersMatchingDeadlineWhenOwnerHasOnlyOlderPeriod() {
+        period(member, TODAY.minusMonths(2), TODAY.minusMonths(1), false, 300000L);
+        period(newMember(), TODAY.minusMonths(1), TODAY.minusDays(1), false, 300000L);
+        Long memberId = member.getMemberId();
+        entityManager.flush();
+        entityManager.clear();
+
+        assertTrue(repository.findPendingSettlementByEndDate(
+                memberId, TODAY.minusDays(1), TODAY).isEmpty());
     }
 
     @Test

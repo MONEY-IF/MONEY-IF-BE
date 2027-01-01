@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -26,7 +27,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,9 +56,9 @@ class SavingsSettlementServiceTest {
 
     @Test
     void locksAndPreparesPeriodsBeforeReturningPreviousPeriodTotal() {
-        SavingsPeriod oldest = period(10L, LocalDate.of(2026, 11, 26));
         SavingsPeriod newer = period(11L, LocalDate.of(2026, 12, 26));
-        when(periods.findPendingSettlements(1L, today)).thenReturn(List.of(oldest, newer));
+        when(periods.findPendingSettlementByEndDate(1L, today.minusDays(1), today))
+                .thenReturn(Optional.of(newer));
         when(records.sumAmountByPeriodId(11L)).thenReturn(250000L);
 
         SavingsSettlementPendingResponse response = service.pending(1L);
@@ -73,8 +73,9 @@ class SavingsSettlementServiceTest {
         order.verify(members).findByMemberIdForUpdate(1L);
         order.verify(syncService).sync(org.mockito.ArgumentMatchers.any(Member.class),
                 org.mockito.ArgumentMatchers.eq(today));
-        order.verify(periods).findPendingSettlements(1L, today);
-        verify(periods).findPendingSettlements(1L, today);
+        order.verify(periods).findPendingSettlementByEndDate(1L, today.minusDays(1), today);
+        verify(periods, never()).findPendingSettlements(org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.any(LocalDate.class));
         verify(records).sumAmountByPeriodId(11L);
         verify(plans).findByMember_MemberId(1L);
         verifyNoMoreInteractions(members, periods, records, plans, syncService);
@@ -82,7 +83,8 @@ class SavingsSettlementServiceTest {
 
     @Test
     void returnsEmptyWithoutReadingSavingsWhenNoPendingPeriods() {
-        when(periods.findPendingSettlements(1L, today)).thenReturn(List.of());
+        when(periods.findPendingSettlementByEndDate(1L, today.minusDays(1), today))
+                .thenReturn(Optional.empty());
 
         SavingsSettlementPendingResponse response = service.pending(1L);
 
@@ -92,8 +94,8 @@ class SavingsSettlementServiceTest {
 
     @Test
     void returnsZeroSavingsAndRateWhenNoRecords() {
-        when(periods.findPendingSettlements(1L, today))
-                .thenReturn(List.of(period(10L, LocalDate.of(2026, 12, 26))));
+        when(periods.findPendingSettlementByEndDate(1L, today.minusDays(1), today))
+                .thenReturn(Optional.of(period(10L, LocalDate.of(2026, 12, 26))));
         when(records.sumAmountByPeriodId(10L)).thenReturn(0L);
 
         SavingsSettlementPendingResponse response = service.pending(1L);
@@ -104,8 +106,8 @@ class SavingsSettlementServiceTest {
 
     @Test
     void capsRateAt100ButPreservesExcessSavings() {
-        when(periods.findPendingSettlements(1L, today))
-                .thenReturn(List.of(period(10L, LocalDate.of(2026, 12, 26))));
+        when(periods.findPendingSettlementByEndDate(1L, today.minusDays(1), today))
+                .thenReturn(Optional.of(period(10L, LocalDate.of(2026, 12, 26))));
         when(records.sumAmountByPeriodId(10L)).thenReturn(330000L);
 
         SavingsSettlementPendingResponse response = service.pending(1L);
@@ -116,18 +118,19 @@ class SavingsSettlementServiceTest {
 
     @Test
     void usesKoreanDateAtMidnightWhileUtcIsPreviousDay() {
-        when(periods.findPendingSettlements(1L, today)).thenReturn(List.of());
+        when(periods.findPendingSettlementByEndDate(1L, today.minusDays(1), today))
+                .thenReturn(Optional.empty());
 
         service.pending(1L);
 
-        verify(periods).findPendingSettlements(1L, LocalDate.of(2027, 1, 26));
+        verify(periods).findPendingSettlementByEndDate(1L,
+                LocalDate.of(2027, 1, 25), LocalDate.of(2027, 1, 26));
     }
 
     @Test
     void returnsNullWithoutFallingBackWhenPreviousPeriodIsNotPending() {
-        // 직전 기간이 쉬는 기간·목표 없음·정산 완료이면 Repository 결과에 포함되지 않는다.
-        when(periods.findPendingSettlements(1L, today))
-                .thenReturn(List.of(period(10L, LocalDate.of(2026, 11, 26))));
+        when(periods.findPendingSettlementByEndDate(1L, today.minusDays(1), today))
+                .thenReturn(Optional.empty());
 
         SavingsSettlementPendingResponse response = service.pending(1L);
 
@@ -136,14 +139,13 @@ class SavingsSettlementServiceTest {
     }
 
     @Test
-    void doesNotTreatOldFirstPeriodAsPreviousPeriodAfterSeveralMissedMonths() {
-        when(periods.findPendingSettlements(1L, today))
-                .thenReturn(List.of(period(10L, LocalDate.of(2026, 9, 26))));
+    void missingPlanSkipsPeriodQueryAfterSync() {
+        when(plans.findByMember_MemberId(1L)).thenReturn(Optional.empty());
 
         SavingsSettlementPendingResponse response = service.pending(1L);
 
         assertNull(response.period());
-        verifyNoInteractions(records);
+        verifyNoInteractions(periods, records);
     }
 
     @Test
@@ -153,8 +155,8 @@ class SavingsSettlementServiceTest {
                 ZoneId.of("Asia/Seoul"));
         var savingDayService = new SavingsSettlementService(members, periods, records,
                 new SavingsRecordCalculator(20), savingDayClock, plans, new SavingsPeriodCalculator(), syncService);
-        when(periods.findPendingSettlements(1L, savingDay))
-                .thenReturn(List.of(period(10L, LocalDate.of(2026, 11, 26))));
+        when(periods.findPendingSettlementByEndDate(1L, LocalDate.of(2026, 12, 25), savingDay))
+                .thenReturn(Optional.of(period(10L, LocalDate.of(2026, 11, 26))));
 
         SavingsSettlementPendingResponse response = savingDayService.pending(1L);
 
@@ -171,7 +173,8 @@ class SavingsSettlementServiceTest {
         when(plans.findByMember_MemberId(1L)).thenReturn(Optional.of(
                 SavingsPlan.builder().monthlyAmount(300000L).savingDay(31).monthEnd(false).build()));
         SavingsPeriod february = period(12L, LocalDate.of(2027, 2, 1));
-        when(periods.findPendingSettlements(1L, marchFirst)).thenReturn(List.of(february));
+        when(periods.findPendingSettlementByEndDate(1L, LocalDate.of(2027, 2, 28), marchFirst))
+                .thenReturn(Optional.of(february));
 
         assertEquals(LocalDate.of(2027, 2, 28), marchService.pending(1L).period().periodEndDate());
     }
@@ -186,7 +189,8 @@ class SavingsSettlementServiceTest {
         when(plans.findByMember_MemberId(1L)).thenReturn(Optional.of(
                 SavingsPlan.builder().monthlyAmount(300000L).monthEnd(true).build()));
         SavingsPeriod january = period(12L, LocalDate.of(2027, 1, 1));
-        when(periods.findPendingSettlements(1L, februaryFirst)).thenReturn(List.of(january));
+        when(periods.findPendingSettlementByEndDate(1L, LocalDate.of(2027, 1, 31), februaryFirst))
+                .thenReturn(Optional.of(january));
 
         assertEquals(LocalDate.of(2027, 1, 31), februaryService.pending(1L).period().periodEndDate());
     }

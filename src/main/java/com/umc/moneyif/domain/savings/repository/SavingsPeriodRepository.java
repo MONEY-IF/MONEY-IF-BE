@@ -41,4 +41,22 @@ public interface SavingsPeriodRepository extends JpaRepository<SavingsPeriod, Lo
             """)
     List<SavingsPeriod> findPendingSettlements(
             @Param("memberId") Long memberId, @Param("today") LocalDate today);
+
+    /** 정산 전 기록 보충용: 지정한 직전 마감일의 유효한 미정산 기간만 조회한다. */
+    @Query("""
+            select p from SavingsPeriod p
+            where p.member.memberId = :memberId
+              and p.periodEndDate = :periodEndDate
+              and p.periodEndDate < :today
+              and p.rest = false
+              and p.targetAmount > 0
+              and not exists (
+                  select s.savingsSettlementId from SavingsSettlement s
+                  where s.savingsPeriod = p
+              )
+            """)
+    Optional<SavingsPeriod> findPendingSettlementByEndDate(
+            @Param("memberId") Long memberId,
+            @Param("periodEndDate") LocalDate periodEndDate,
+            @Param("today") LocalDate today);
 }
