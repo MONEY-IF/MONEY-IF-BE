@@ -7,12 +7,14 @@ public interface JudgmentEngine {
 
     /**
      * 구매일에 소비했을 때의 한도와 상태를 부를 때마다 새로 계산한다.
-     * 오늘은 한국 시간 기준이다. 0원 이하의 금액과 지난 구매일은 부르기 전에 막아야 한다.
+     * 오늘은 한국 시간 기준이다.
      *
      * <p>다음 경우에는 BaseException을 던진다.
      * <ul>
      *   <li>잔액이나 하루 생활비가 없음: 409, FINANCE_409_1
      *   <li>구매일이 오늘부터 12개월을 넘음: 400, {@link JudgmentEngineErrorCode#PURCHASE_DATE_TOO_FAR}
+     *   <li>구매일이 지난 날짜임: 400, {@link JudgmentEngineErrorCode#PURCHASE_DATE_PAST}
+     *   <li>금액이 0원 이하임: 400, FINANCE_400_1
      * </ul>
      *
      * @param memberId     회원 ID
