@@ -35,7 +35,7 @@ public final class JudgmentResultFixture {
                 new JudgmentDetail(50_000L, 100_000, balanceSource(), dailyBalances(150_000),
                         new Trough(TROUGH_DATE, 300_000, 150_000), List.of(), null,
                         new MoaPreview(SAVING_DATE, MoaStatus.HEALTHY, MoaStatus.HEALTHY,
-                                new BigDecimal("100.00")), null));
+                                new BigDecimal("100")), null));
     }
 
     /** 오늘 30만 원을 쓰는 저축 침범 판정. */
@@ -46,10 +46,10 @@ public final class JudgmentResultFixture {
                 new JudgmentDetail(null, 100_000, balanceSource(), dailyBalances(300_000),
                         new Trough(TROUGH_DATE, 300_000, 0),
                         List.of(new SavingCut(SAVING_DATE,
-                                300_000, 200_000, 100_000, new BigDecimal("66.66"))),
+                                300_000, 200_000, 100_000, new BigDecimal("66"))),
                         null,
                         new MoaPreview(SAVING_DATE, MoaStatus.HEALTHY, MoaStatus.HEALTHY,
-                                new BigDecimal("66.66")),
+                                new BigDecimal("66")),
                         new Alternatives(
                                 new AmountAdjustment(new AmountOption(200_000, savingKept), null),
                                 new Postponement(LocalDate.of(2027, 1, 10), savingKept),
@@ -67,10 +67,10 @@ public final class JudgmentResultFixture {
                 new JudgmentDetail(null, 100_000, balanceSource(), dailyBalances(400_000),
                         new Trough(TROUGH_DATE, 300_000, -100_000),
                         List.of(new SavingCut(SAVING_DATE,
-                                300_000, 180_000, 120_000, new BigDecimal("60.00"))),
+                                300_000, 180_000, 120_000, new BigDecimal("60"))),
                         null,
                         new MoaPreview(SAVING_DATE, MoaStatus.HEALTHY, MoaStatus.HEALTHY,
-                                new BigDecimal("60.00")),
+                                new BigDecimal("60")),
                         new Alternatives(
                                 new AmountAdjustment(
                                         new AmountOption(200_000, savingKept),
