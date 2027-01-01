@@ -80,8 +80,4 @@ public class EmailVerification extends BaseEntity {
     public boolean matches(String input) {
         return code.equals(input);
     }
-
-    public void verify(LocalDateTime verifiedAt) {
-        this.verifiedAt = verifiedAt;
-    }
 }

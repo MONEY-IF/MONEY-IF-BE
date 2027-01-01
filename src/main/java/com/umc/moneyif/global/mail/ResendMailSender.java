@@ -2,9 +2,12 @@ package com.umc.moneyif.global.mail;
 
 import com.umc.moneyif.global.exception.BaseException;
 import com.umc.moneyif.global.response.code.ErrorResponseCode;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -19,15 +22,31 @@ public class ResendMailSender implements MailSender {
 
     private static final String SEND_URL = "https://api.resend.com/emails";
 
+    /**
+     * 발송은 트랜잭션 안에서, 그것도 이메일별 잠금을 쥔 채로 일어난다.
+     * Resend가 응답하지 않으면 그동안 잠금과 커넥션이 묶이므로 상한을 둔다.
+     */
+    private static final Duration TIMEOUT = Duration.ofSeconds(5);
+
     private final RestClient restClient;
     private final String from;
 
     public ResendMailSender(String apiKey, String from) {
         this.restClient = RestClient.builder()
                 .baseUrl(SEND_URL)
+                .requestFactory(requestFactory())
                 .defaultHeader("Authorization", "Bearer " + apiKey)
                 .build();
         this.from = from;
+    }
+
+    private static JdkClientHttpRequestFactory requestFactory() {
+        HttpClient httpClient = HttpClient.newBuilder()
+                .connectTimeout(TIMEOUT)
+                .build();
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
+        factory.setReadTimeout(TIMEOUT);
+        return factory;
     }
 
     @Override
