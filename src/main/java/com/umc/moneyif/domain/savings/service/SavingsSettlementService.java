@@ -50,10 +50,10 @@ public class SavingsSettlementService {
                 })
                 .orElse(null);
         if (period == null) {
-            return new SavingsSettlementPendingResponse(true, null);
+            return SavingsSettlementPendingResponse.empty();
         }
         long savedAmount = recordRepository.sumAmountByPeriodId(period.getSavingsPeriodId());
-        return new SavingsSettlementPendingResponse(true,
+        return new SavingsSettlementPendingResponse(
                 new SavingsSettlementPendingResponse.Period(
                         period.getSavingsPeriodId(), period.getPeriodStartDate(),
                         period.getPeriodEndDate(), period.getTargetAmount(), savedAmount,

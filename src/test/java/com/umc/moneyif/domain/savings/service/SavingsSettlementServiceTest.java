@@ -1,10 +1,8 @@
 package com.umc.moneyif.domain.savings.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -61,7 +59,6 @@ class SavingsSettlementServiceTest {
 
         SavingsSettlementPendingResponse response = service.pending(1L);
 
-        assertTrue(response.hasPendingSettlement());
         assertEquals(11L, response.period().periodId());
         assertEquals(newer.getPeriodStartDate(), response.period().periodStartDate());
         assertEquals(newer.getPeriodEndDate(), response.period().periodEndDate());
@@ -81,7 +78,6 @@ class SavingsSettlementServiceTest {
 
         SavingsSettlementPendingResponse response = service.pending(1L);
 
-        assertFalse(response.hasPendingSettlement());
         assertNull(response.period());
         verifyNoInteractions(records);
     }
@@ -120,14 +116,13 @@ class SavingsSettlementServiceTest {
     }
 
     @Test
-    void preservesPendingFlagWithoutFallingBackWhenPreviousPeriodIsNotPending() {
+    void returnsNullWithoutFallingBackWhenPreviousPeriodIsNotPending() {
         // 직전 기간이 쉬는 기간·목표 없음·정산 완료이면 Repository 결과에 포함되지 않는다.
         when(periods.findPendingSettlements(1L, today))
                 .thenReturn(List.of(period(10L, LocalDate.of(2026, 11, 26))));
 
         SavingsSettlementPendingResponse response = service.pending(1L);
 
-        assertTrue(response.hasPendingSettlement());
         assertNull(response.period());
         verifyNoInteractions(records);
     }

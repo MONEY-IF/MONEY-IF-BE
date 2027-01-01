@@ -60,10 +60,11 @@ public class SavingsSettlementController {
 
     @GetMapping("/pending")
     @Operation(summary = "정산 대상 및 저축 합계 조회",
-            description = "전체 미정산 대상 존재 여부와 직전 기간의 저축 합계를 조회합니다. "
+            description = "정산 전 기록 보충을 위한 직전 저축 기간의 합계를 조회합니다. "
                     + "쉬는 기간과 목표 금액이 없는 기간은 대상에서 제외합니다. "
                     + "직전 기간이 대상이 아니거나 생성되지 않았으면 period는 null이며, "
                     + "더 오래된 기간으로 대체하지 않습니다. 팝업은 period가 있을 때 표시합니다. "
+                    + "period가 null이어도 오래된 미정산 기간이 있을 수 있으므로 일괄 정산 POST를 호출합니다. "
                     + "조회로 데이터를 변경하지 않습니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "조회 성공. 대상이 없어도 정상 응답"),
