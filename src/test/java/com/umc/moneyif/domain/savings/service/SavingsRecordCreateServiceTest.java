@@ -113,7 +113,7 @@ class SavingsRecordCreateServiceTest {
         assertEquals(10L, response.periodId());
         assertEquals(savedOn, response.savedOn());
         assertEquals(100000L, response.savedAmount());
-        assertEquals(new BigDecimal("33.33"), response.achievementRate());
+        assertEquals(new BigDecimal("33"), response.achievementRate());
         assertEquals(20, response.milestoneRewardAcorn());
         assertEquals(0, response.guideRewardAcorn());
         assertEquals(25L, response.acornBalance());

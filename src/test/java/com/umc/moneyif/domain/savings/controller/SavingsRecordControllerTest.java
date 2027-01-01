@@ -44,8 +44,8 @@ class SavingsRecordControllerTest {
     void returnsPreviewFieldsWithHttp200AndExistingSuccessEnvelope() throws Exception {
         when(service.preview(eq(1L), any())).thenReturn(new SavingsRecordPreviewResponse(
                 10L, LocalDate.of(2026, 12, 26), LocalDate.of(2027, 1, 25),
-                300000L, 150000L, 250000L, new BigDecimal("50.00"),
-                new BigDecimal("83.33"), 20, 50000L));
+                300000L, 150000L, 250000L, new BigDecimal("50"),
+                new BigDecimal("83"), 20, 50000L));
 
         mvc.perform(post("/api/savings/records/preview")
                         .requestAttr("memberId", 1L)
@@ -107,7 +107,7 @@ class SavingsRecordControllerTest {
     void returnsCreatedRecordAndRewardFieldsWithHttp201() throws Exception {
         when(service.create(eq(1L), any())).thenReturn(new SavingsRecordCreateResponse(
                 100L, 10L, 100000L, LocalDate.of(2026, 12, 28), 100000L,
-                new BigDecimal("33.33"), 20, 0, 20L, false));
+                new BigDecimal("33"), 20, 0, 20L, false));
 
         mvc.perform(post("/api/savings/records")
                         .requestAttr("memberId", 1L)
@@ -125,7 +125,7 @@ class SavingsRecordControllerTest {
                 .andExpect(jsonPath("$.data.amount").value(100000))
                 .andExpect(jsonPath("$.data.savedOn").value("2026-12-28"))
                 .andExpect(jsonPath("$.data.savedAmount").value(100000))
-                .andExpect(jsonPath("$.data.achievementRate").value(33.33))
+                .andExpect(jsonPath("$.data.achievementRate").value(33))
                 .andExpect(jsonPath("$.data.milestoneRewardAcorn").value(20))
                 .andExpect(jsonPath("$.data.guideRewardAcorn").value(0))
                 .andExpect(jsonPath("$.data.acornBalance").value(20))
@@ -166,7 +166,7 @@ class SavingsRecordControllerTest {
     @Test
     void cancelsRecordAndReturnsHttp200WithBalanceUnchanged() throws Exception {
         when(service.cancel(1L, 100L)).thenReturn(new SavingsRecordCancelResponse(
-                100L, 10L, 0L, new BigDecimal("0.00"), 20L));
+                100L, 10L, 0L, new BigDecimal("0"), 20L));
 
         mvc.perform(delete("/api/savings/records/100").requestAttr("memberId", 1L))
                 .andExpect(status().isOk())
