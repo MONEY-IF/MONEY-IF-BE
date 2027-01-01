@@ -52,6 +52,13 @@ public class SavingsPlan extends BaseEntity {
     @Column(name = "next_is_rest", nullable = false)
     private boolean nextRest;
 
+    /** 다음 기간을 실제 생성할 때만 쉬기 예약을 한 번 소비한다. */
+    public boolean consumeNextRest() {
+        boolean rest = this.nextRest;
+        this.nextRest = false;
+        return rest;
+    }
+
     @Builder
     public SavingsPlan(Member member, Long monthlyAmount, Integer savingDay,
             boolean monthEnd, String purposeName, Long purposeAmount) {
