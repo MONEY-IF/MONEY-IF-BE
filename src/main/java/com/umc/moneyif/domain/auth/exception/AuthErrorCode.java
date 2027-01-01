@@ -4,6 +4,7 @@ import static com.umc.moneyif.global.constant.StaticValue.BAD_REQUEST;
 import static com.umc.moneyif.global.constant.StaticValue.CONFLICT;
 import static com.umc.moneyif.global.constant.StaticValue.TOO_MANY_REQUESTS;
 
+import com.umc.moneyif.domain.member.entity.Provider;
 import com.umc.moneyif.global.response.code.BaseResponseCode;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -34,11 +35,7 @@ public enum AuthErrorCode implements BaseResponseCode {
     SOCIAL_LOGIN_REQUIRED("AUTH_401_6", 401,
             "카카오로 가입한 계정입니다. 카카오 로그인을 이용해주세요."),
 
-    /**
-     * 이미 이메일로 가입된 이메일.
-     *
-     * <p>인증번호 발송은 아직 카카오로 가입된 이메일도 이 코드로 내린다.
-     */
+    /** 이미 이메일로 가입된 이메일. */
     EMAIL_ALREADY_REGISTERED("AUTH_409_1", CONFLICT, "이미 가입된 이메일입니다."),
 
     /** 카카오로 가입된 이메일. 화면에서 카카오 로그인으로 안내하도록 따로 내린다. */
@@ -73,4 +70,12 @@ public enum AuthErrorCode implements BaseResponseCode {
     private final String code;
     private final int httpStatus;
     private final String message;
+
+    /**
+     * 이미 가입된 이메일을 가입 방법에 따라 고른다. 가입과 인증번호 발송이 같이 쓴다.
+     * 화면이 가입 방법별로 다른 문구와 버튼을 보여주기 때문에 구분해서 내린다.
+     */
+    public static AuthErrorCode emailRegistered(Provider provider) {
+        return provider == Provider.KAKAO ? EMAIL_REGISTERED_WITH_KAKAO : EMAIL_ALREADY_REGISTERED;
+    }
 }

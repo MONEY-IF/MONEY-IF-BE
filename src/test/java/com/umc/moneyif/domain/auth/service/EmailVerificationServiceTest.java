@@ -135,6 +135,17 @@ class EmailVerificationServiceTest {
     }
 
     @Test
+    @DisplayName("카카오로 가입된 이메일은 카카오 로그인으로 안내하도록 따로 알린다")
+    void rejectsKakaoRegisteredEmailSeparately() {
+        memberRepository.save(Member.createKakao("kakao-verification-test", EMAIL, null));
+
+        BaseException e = assertThrows(BaseException.class,
+                () -> service.send(new EmailVerificationRequest(EMAIL)));
+        assertEquals(AuthErrorCode.EMAIL_REGISTERED_WITH_KAKAO, e.getBaseResponseCode());
+        assertEquals(0, rowCount());
+    }
+
+    @Test
     @DisplayName("1분 안에 재발송하면 남은 초를 함께 알려준다")
     void tellsRemainingSecondsOnResend() {
         service.send(new EmailVerificationRequest(EMAIL));

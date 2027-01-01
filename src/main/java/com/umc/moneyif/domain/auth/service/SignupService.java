@@ -7,7 +7,6 @@ import com.umc.moneyif.domain.auth.entity.VerificationPurpose;
 import com.umc.moneyif.domain.auth.exception.AuthErrorCode;
 import com.umc.moneyif.domain.auth.repository.EmailVerificationRepository;
 import com.umc.moneyif.domain.member.entity.Member;
-import com.umc.moneyif.domain.member.entity.Provider;
 import com.umc.moneyif.domain.member.repository.MemberRepository;
 import com.umc.moneyif.domain.member.service.MemberAgreementService;
 import com.umc.moneyif.domain.member.service.MemberRegistrar;
@@ -47,10 +46,8 @@ public class SignupService {
         String email = normalize(request.email());
         LocalDateTime now = LocalDateTime.now(clock);
 
-        memberRepository.findByEmail(email).ifPresent(existing -> {
-            throw new BaseException(existing.getProvider() == Provider.KAKAO
-                    ? AuthErrorCode.EMAIL_REGISTERED_WITH_KAKAO
-                    : AuthErrorCode.EMAIL_ALREADY_REGISTERED);
+        memberRepository.findByEmail(email).ifPresent(member -> {
+            throw new BaseException(AuthErrorCode.emailRegistered(member.getProvider()));
         });
         if (!isVerified(email, now)) {
             throw new BaseException(AuthErrorCode.EMAIL_NOT_VERIFIED);

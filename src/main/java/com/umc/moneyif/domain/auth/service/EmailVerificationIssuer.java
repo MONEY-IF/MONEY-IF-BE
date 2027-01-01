@@ -56,9 +56,9 @@ public class EmailVerificationIssuer {
         acquireSlot(email, purpose);
 
         LocalDateTime now = LocalDateTime.now(clock);
-        if (memberRepository.existsByEmail(email)) {
-            throw new BaseException(AuthErrorCode.EMAIL_ALREADY_REGISTERED);
-        }
+        memberRepository.findByEmail(email).ifPresent(member -> {
+            throw new BaseException(AuthErrorCode.emailRegistered(member.getProvider()));
+        });
         verificationRepository
                 .findFirstByEmailAndPurposeOrderByCreatedAtDescEmailVerificationIdDesc(email, purpose)
                 .ifPresent(latest -> checkResendCooldown(latest, now));
