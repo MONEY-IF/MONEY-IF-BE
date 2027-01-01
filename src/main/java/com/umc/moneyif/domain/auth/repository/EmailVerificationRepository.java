@@ -34,4 +34,20 @@ public interface EmailVerificationRepository extends JpaRepository<EmailVerifica
             + "and e.attemptCount < :maxAttempts")
     int increaseAttemptCount(@Param("id") Long id, @Param("maxAttempts") int maxAttempts,
             @Param("now") LocalDateTime now);
+
+    /**
+     * 아직 한도에 닿지 않았고 인증 전일 때만 인증 완료로 표시한다.
+     *
+     * <p>엔티티를 읽어 바꾼 뒤 저장하면 안 된다. 읽은 뒤에 다른 요청이 틀린 횟수를
+     * 채우면, 저장 시점에 읽어둔 옛 횟수가 행 전체와 함께 DB를 덮어 한도가 풀린다.
+     * 조건과 변경을 한 문장에 넣고 바꿀 칸만 바꾼다.
+     *
+     * @return 바꾼 행 수. 0이면 그사이 한도가 찼거나 다른 요청이 먼저 인증했다
+     */
+    @Modifying
+    @Query("update EmailVerification e set e.verifiedAt = :now, e.updatedAt = :now "
+            + "where e.emailVerificationId = :id "
+            + "and e.attemptCount < :maxAttempts and e.verifiedAt is null")
+    int markVerified(@Param("id") Long id, @Param("maxAttempts") int maxAttempts,
+            @Param("now") LocalDateTime now);
 }

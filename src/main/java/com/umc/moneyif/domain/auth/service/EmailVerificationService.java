@@ -13,7 +13,6 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -25,6 +24,7 @@ public class EmailVerificationService {
     private final EmailVerificationSlotRegistry slotRegistry;
     private final EmailVerificationIssuer issuer;
     private final VerificationAttemptRecorder attemptRecorder;
+    private final VerificationCompleter completer;
     private final EmailVerificationProperties properties;
     private final Clock clock;
 
@@ -48,23 +48,23 @@ public class EmailVerificationService {
     /**
      * 인증번호를 확인한다.
      *
-     * <p>틀렸을 때는 {@link VerificationAttemptRecorder}가 별도 트랜잭션으로 횟수를
-     * 먼저 올린 뒤 예외를 던진다. 같은 트랜잭션에서 올리면 예외와 함께 롤백되어
-     * 5회 제한이 영영 동작하지 않는다.
+     * <p><b>이 메서드에 {@code @Transactional}을 붙이면 안 된다.</b> 읽은 엔티티를 바꿔
+     * 저장하는 방식으로 돌아가면, 읽은 뒤 다른 요청이 틀린 횟수를 채웠을 때 읽어둔 옛
+     * 횟수가 DB를 덮어 5회 제한이 풀린다. 또 틀린 횟수 기록이 커넥션을 하나 더 달라고
+     * 하면서, 동시에 틀린 요청이 몰리면 풀이 바닥나 로그인까지 멈춘다.
      *
-     * <p>아래 {@code hasExceededAttempts} 검사만으로는 동시 요청을 막지 못한다.
-     * 두 요청이 같은 횟수를 읽고 둘 다 통과할 수 있기 때문이다. 실제 차단은
-     * 횟수를 올리는 UPDATE가 조건부로 수행하고, 이 검사는 맞는 번호를 들고 온
-     * 요청까지 막기 위해 남겨둔다.
+     * <p>그래서 판정은 읽어둔 값이 아니라 UPDATE의 조건이 한다. 맞으면
+     * {@link VerificationCompleter}가, 틀리면 {@link VerificationAttemptRecorder}가
+     * 각자의 짧은 트랜잭션에서 조건부로 바꾸고 바뀌었는지를 돌려준다.
+     *
+     * <p>아래 선검사들은 흔한 경우를 DB 쓰기 없이 돌려보내기 위한 것이고,
+     * 동시 요청을 막는 건 UPDATE다.
      */
-    @Transactional
     public EmailVerificationConfirmResponse confirm(EmailVerificationConfirmRequest request) {
         String email = normalize(request.email());
         LocalDateTime now = LocalDateTime.now(clock);
 
-        EmailVerification verification = verificationRepository
-                .findFirstByEmailAndPurposeOrderByCreatedAtDescEmailVerificationIdDesc(email, PURPOSE)
-                .orElseThrow(() -> new BaseException(AuthErrorCode.VERIFICATION_NOT_FOUND));
+        EmailVerification verification = findLatest(email);
 
         if (verification.isVerified()) {
             // 이미 인증을 마친 번호다. 다시 받아야 한다.
@@ -80,8 +80,17 @@ public class EmailVerificationService {
             throw mismatchOrExceeded(verification.getEmailVerificationId());
         }
 
-        verification.verify(now);
+        Long id = verification.getEmailVerificationId();
+        if (!completer.complete(id, properties.maxAttempts(), now)) {
+            throw whyNotCompleted(email);
+        }
         return new EmailVerificationConfirmResponse(now.plus(properties.verifiedValidity()));
+    }
+
+    private EmailVerification findLatest(String email) {
+        return verificationRepository
+                .findFirstByEmailAndPurposeOrderByCreatedAtDescEmailVerificationIdDesc(email, PURPOSE)
+                .orElseThrow(() -> new BaseException(AuthErrorCode.VERIFICATION_NOT_FOUND));
     }
 
     /**
@@ -94,6 +103,18 @@ public class EmailVerificationService {
         boolean counted = attemptRecorder.record(verificationId, properties.maxAttempts());
         return counted
                 ? new BaseException(AuthErrorCode.VERIFICATION_CODE_MISMATCH)
+                : new BaseException(AuthErrorCode.VERIFICATION_ATTEMPT_EXCEEDED);
+    }
+
+    /**
+     * 맞는 번호였는데 인증 완료로 바뀌지 않았다. 그사이 무슨 일이 있었는지 다시 읽어 고른다.
+     *
+     * <p>같은 번호로 두 번 눌러 다른 요청이 먼저 인증했다면, 이미 인증을 마친 번호를
+     * 다시 쓸 때와 같은 응답을 준다. 그게 아니면 그사이 한도가 찬 것이다.
+     */
+    private BaseException whyNotCompleted(String email) {
+        return findLatest(email).isVerified()
+                ? new BaseException(AuthErrorCode.VERIFICATION_NOT_FOUND)
                 : new BaseException(AuthErrorCode.VERIFICATION_ATTEMPT_EXCEEDED);
     }
 
