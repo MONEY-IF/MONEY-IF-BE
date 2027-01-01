@@ -12,6 +12,7 @@ import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.SavingAdjustment;
 import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.SavingCut;
 import com.umc.moneyif.domain.judgment.engine.JudgmentDetail.Trough;
 import com.umc.moneyif.domain.moa.entity.MoaStatus;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -33,7 +34,8 @@ public final class JudgmentResultFixture {
         return new JudgmentResult(JudgmentStatus.SAFE, 200_000, 320_000, 420_000, 0,
                 new JudgmentDetail(50_000L, 100_000, balanceSource(), dailyBalances(150_000),
                         new Trough(TROUGH_DATE, 300_000, 150_000), List.of(), null,
-                        new MoaPreview(SAVING_DATE, MoaStatus.HEALTHY, MoaStatus.HEALTHY, 100), null));
+                        new MoaPreview(SAVING_DATE, MoaStatus.HEALTHY, MoaStatus.HEALTHY,
+                                new BigDecimal("100.00")), null));
     }
 
     /** 오늘 30만 원을 쓰는 저축 침범 판정. */
@@ -44,9 +46,10 @@ public final class JudgmentResultFixture {
                 new JudgmentDetail(null, 100_000, balanceSource(), dailyBalances(300_000),
                         new Trough(TROUGH_DATE, 300_000, 0),
                         List.of(new SavingCut(SAVING_DATE,
-                                300_000, 200_000, 100_000, 66)),
+                                300_000, 200_000, 100_000, new BigDecimal("66.66"))),
                         null,
-                        new MoaPreview(SAVING_DATE, MoaStatus.HEALTHY, MoaStatus.HEALTHY, 66),
+                        new MoaPreview(SAVING_DATE, MoaStatus.HEALTHY, MoaStatus.HEALTHY,
+                                new BigDecimal("66.66")),
                         new Alternatives(
                                 new AmountAdjustment(new AmountOption(200_000, savingKept), null),
                                 new Postponement(LocalDate.of(2027, 1, 10), savingKept),
@@ -63,9 +66,11 @@ public final class JudgmentResultFixture {
         return new JudgmentResult(JudgmentStatus.FLOOR_BREACH, 200_000, 320_000, 420_000, 200_000,
                 new JudgmentDetail(null, 100_000, balanceSource(), dailyBalances(400_000),
                         new Trough(TROUGH_DATE, 300_000, -100_000),
-                        List.of(new SavingCut(SAVING_DATE, 300_000, 180_000, 120_000, 60)),
+                        List.of(new SavingCut(SAVING_DATE,
+                                300_000, 180_000, 120_000, new BigDecimal("60.00"))),
                         null,
-                        new MoaPreview(SAVING_DATE, MoaStatus.HEALTHY, MoaStatus.HEALTHY, 60),
+                        new MoaPreview(SAVING_DATE, MoaStatus.HEALTHY, MoaStatus.HEALTHY,
+                                new BigDecimal("60.00")),
                         new Alternatives(
                                 new AmountAdjustment(
                                         new AmountOption(200_000, savingKept),

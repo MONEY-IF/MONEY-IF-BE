@@ -1,12 +1,13 @@
 package com.umc.moneyif.domain.judgment.engine;
 
 import com.umc.moneyif.domain.moa.entity.MoaStatus;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
 /**
  * 판정 상세. JSON으로 저장되므로 필드 이름을 바꾸면 이미 저장된 판정을 읽지 못할 수 있다.
- * 금액은 원 단위이고, 지킴률은 소수점 아래를 버린 % 값이다.
+ * 금액은 원 단위이고, 지킴률은 소수 둘째 자리까지 남기고 그 아래를 버린 % 값이다.
  *
  * @param margin        여유 금액(C1 − 소비 금액). 안전이 아니면 null
  * @param floorAmount   계산에 쓴 마지노선
@@ -56,7 +57,7 @@ public record JudgmentDetail(
         long targetAmount,
         long expectedAmount,
         long cutAmount,
-        int expectedAchievementRate
+        BigDecimal expectedAchievementRate
     ) {
     }
 
@@ -67,17 +68,18 @@ public record JudgmentDetail(
     /**
      * 저축 기간 하나의 모아 상태 예고. 실제 상태는 정산에서만 바뀐다.
      * 저축이 줄어드는 가장 이른 기간을 예고하고, 줄어드는 기간이 없으면 이번 기간을 예고한다.
+     * 쉬는 기간은 정산하지 않으므로 예상 상태가 지금 상태와 같고 예상 지킴률은 null이다.
      *
      * @param savingDate              예고하는 기간의 저축일(마감일)
      * @param currentStatus           지금 모아 상태
      * @param expectedStatus          그 기간을 정산한 뒤의 예상 상태
-     * @param expectedAchievementRate 그 기간의 예상 지킴률
+     * @param expectedAchievementRate 그 기간의 예상 지킴률. 쉬는 기간이면 null
      */
     public record MoaPreview(
         LocalDate savingDate,
         MoaStatus currentStatus,
         MoaStatus expectedStatus,
-        int expectedAchievementRate
+        BigDecimal expectedAchievementRate
     ) {
     }
 
