@@ -124,11 +124,14 @@ class DailyBalanceServiceTest {
     }
 
     @Test
-    @DisplayName("구매일이 3개월보다 멀면 구매일까지 계산한다")
-    void extendsToPurchaseDate() {
+    @DisplayName("구매일 뒤 3개월까지, 12개월이 넘으면 12개월까지만 계산한다")
+    void extendsToThreeMonthsAfterPurchase() {
         saveProfile(member, 0L, 0L);
 
-        assertEquals(LocalDate.of(2027, 5, 1), lastDate(LocalDate.of(2027, 5, 1)));
+        assertEquals(LocalDate.of(2027, 2, 12), lastDate(TODAY));
+        assertEquals(LocalDate.of(2027, 2, 13), lastDate(TODAY.plusDays(1)));
+        assertEquals(LocalDate.of(2027, 8, 1), lastDate(LocalDate.of(2027, 5, 1)));
+        assertEquals(LocalDate.of(2027, 11, 12), lastDate(LocalDate.of(2027, 9, 1)));
     }
 
     @Test
