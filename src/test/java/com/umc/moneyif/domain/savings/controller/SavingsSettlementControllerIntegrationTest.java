@@ -43,7 +43,7 @@ class SavingsSettlementControllerIntegrationTest {
         var period = new SavingsSettlementPendingResponse.Period(
                 10L, LocalDate.of(2026, 12, 26), LocalDate.of(2027, 1, 25),
                 300000L, 250000L, new BigDecimal("83"));
-        when(service.pending(1L)).thenReturn(new SavingsSettlementPendingResponse(true, 2, period));
+        when(service.pending(1L)).thenReturn(new SavingsSettlementPendingResponse(true, period));
 
         mvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, accessToken(1L)))
                 .andExpect(status().isOk())
@@ -53,7 +53,7 @@ class SavingsSettlementControllerIntegrationTest {
                 .andExpect(jsonPath("$.timestamp").exists())
                 .andExpect(jsonPath("$.message").exists())
                 .andExpect(jsonPath("$.data.hasPendingSettlement").value(true))
-                .andExpect(jsonPath("$.data.pendingCount").value(2))
+                .andExpect(jsonPath("$.data.pendingCount").doesNotExist())
                 .andExpect(jsonPath("$.data.period.periodId").value(10))
                 .andExpect(jsonPath("$.data.period.periodStartDate").value("2026-12-26"))
                 .andExpect(jsonPath("$.data.period.periodEndDate").value("2027-01-25"))
@@ -73,7 +73,7 @@ class SavingsSettlementControllerIntegrationTest {
         mvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, accessToken(2L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.hasPendingSettlement").value(false))
-                .andExpect(jsonPath("$.data.pendingCount").value(0))
+                .andExpect(jsonPath("$.data.pendingCount").doesNotExist())
                 .andExpect(jsonPath("$.data.period").value(nullValue()));
 
         verify(service).pending(2L);
@@ -90,13 +90,13 @@ class SavingsSettlementControllerIntegrationTest {
     }
 
     @Test
-    void returnsBacklogCountWithNullPeriodWhenNoPopupTargetExists() throws Exception {
-        when(service.pending(1L)).thenReturn(new SavingsSettlementPendingResponse(true, 2, null));
+    void returnsPendingFlagWithNullPeriodWhenNoPopupTargetExists() throws Exception {
+        when(service.pending(1L)).thenReturn(new SavingsSettlementPendingResponse(true, null));
 
         mvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, accessToken(1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.hasPendingSettlement").value(true))
-                .andExpect(jsonPath("$.data.pendingCount").value(2))
+                .andExpect(jsonPath("$.data.pendingCount").doesNotExist())
                 .andExpect(jsonPath("$.data.period").value(nullValue()));
 
         verify(service).pending(1L);

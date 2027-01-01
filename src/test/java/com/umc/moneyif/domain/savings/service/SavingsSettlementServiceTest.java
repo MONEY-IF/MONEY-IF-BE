@@ -53,7 +53,7 @@ class SavingsSettlementServiceTest {
     }
 
     @Test
-    void returnsPreviousPeriodTotalAndFullPendingCountWithoutWritingOrLocking() {
+    void returnsPreviousPeriodTotalWithoutWritingOrLocking() {
         SavingsPeriod oldest = period(10L, LocalDate.of(2026, 11, 26));
         SavingsPeriod newer = period(11L, LocalDate.of(2026, 12, 26));
         when(periods.findPendingSettlements(1L, today)).thenReturn(List.of(oldest, newer));
@@ -62,7 +62,6 @@ class SavingsSettlementServiceTest {
         SavingsSettlementPendingResponse response = service.pending(1L);
 
         assertTrue(response.hasPendingSettlement());
-        assertEquals(2, response.pendingCount());
         assertEquals(11L, response.period().periodId());
         assertEquals(newer.getPeriodStartDate(), response.period().periodStartDate());
         assertEquals(newer.getPeriodEndDate(), response.period().periodEndDate());
@@ -83,7 +82,6 @@ class SavingsSettlementServiceTest {
         SavingsSettlementPendingResponse response = service.pending(1L);
 
         assertFalse(response.hasPendingSettlement());
-        assertEquals(0, response.pendingCount());
         assertNull(response.period());
         verifyNoInteractions(records);
     }
@@ -122,7 +120,7 @@ class SavingsSettlementServiceTest {
     }
 
     @Test
-    void preservesBacklogCountWithoutFallingBackWhenPreviousPeriodIsNotPending() {
+    void preservesPendingFlagWithoutFallingBackWhenPreviousPeriodIsNotPending() {
         // 직전 기간이 쉬는 기간·목표 없음·정산 완료이면 Repository 결과에 포함되지 않는다.
         when(periods.findPendingSettlements(1L, today))
                 .thenReturn(List.of(period(10L, LocalDate.of(2026, 11, 26))));
@@ -130,7 +128,6 @@ class SavingsSettlementServiceTest {
         SavingsSettlementPendingResponse response = service.pending(1L);
 
         assertTrue(response.hasPendingSettlement());
-        assertEquals(1, response.pendingCount());
         assertNull(response.period());
         verifyNoInteractions(records);
     }
@@ -142,7 +139,6 @@ class SavingsSettlementServiceTest {
 
         SavingsSettlementPendingResponse response = service.pending(1L);
 
-        assertEquals(1, response.pendingCount());
         assertNull(response.period());
         verifyNoInteractions(records);
     }

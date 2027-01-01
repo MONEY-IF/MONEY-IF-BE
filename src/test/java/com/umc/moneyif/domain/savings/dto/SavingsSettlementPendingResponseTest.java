@@ -21,10 +21,10 @@ class SavingsSettlementPendingResponseTest {
                 300000L, 250000L, new BigDecimal("83"));
 
         JsonNode json = mapper.readTree(mapper.writeValueAsString(
-                new SavingsSettlementPendingResponse(true, 2, period)));
+                new SavingsSettlementPendingResponse(true, period)));
 
         assertTrue(json.get("hasPendingSettlement").asBoolean());
-        assertEquals(2, json.get("pendingCount").asInt());
+        assertFalse(json.has("pendingCount"));
         JsonNode actualPeriod = json.get("period");
         assertEquals(1L, actualPeriod.get("periodId").asLong());
         assertEquals("2026-12-26", actualPeriod.get("periodStartDate").asText());
@@ -45,7 +45,7 @@ class SavingsSettlementPendingResponseTest {
                 SavingsSettlementPendingResponse.empty()));
 
         assertFalse(json.get("hasPendingSettlement").asBoolean());
-        assertEquals(0, json.get("pendingCount").asInt());
+        assertFalse(json.has("pendingCount"));
         assertTrue(json.has("period"));
         assertTrue(json.get("period").isNull());
     }
@@ -57,7 +57,7 @@ class SavingsSettlementPendingResponseTest {
                 300000L, 0L, new BigDecimal("0"));
 
         JsonNode json = mapper.readTree(mapper.writeValueAsString(
-                new SavingsSettlementPendingResponse(true, 1, period))).get("period");
+                new SavingsSettlementPendingResponse(true, period))).get("period");
 
         assertEquals(0L, json.get("savedAmount").asLong());
         assertEquals(0, BigDecimal.ZERO.compareTo(json.get("achievementRate").decimalValue()));

@@ -25,7 +25,7 @@ public class SavingsSettlementController {
 
     @GetMapping("/pending")
     @Operation(summary = "정산 대상 및 저축 합계 조회",
-            description = "전체 미정산 대상 수와 직전 기간의 저축 합계를 조회합니다. "
+            description = "전체 미정산 대상 존재 여부와 직전 기간의 저축 합계를 조회합니다. "
                     + "쉬는 기간과 목표 금액이 없는 기간은 대상에서 제외합니다. "
                     + "직전 기간이 대상이 아니거나 생성되지 않았으면 period는 null이며, "
                     + "더 오래된 기간으로 대체하지 않습니다. 팝업은 period가 있을 때 표시합니다. "
