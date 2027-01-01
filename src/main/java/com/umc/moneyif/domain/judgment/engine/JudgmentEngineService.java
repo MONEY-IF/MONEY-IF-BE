@@ -1,5 +1,6 @@
 package com.umc.moneyif.domain.judgment.engine;
 
+import com.umc.moneyif.domain.finance.constant.AmountLimit;
 import com.umc.moneyif.domain.finance.entity.FinanceProfile;
 import com.umc.moneyif.domain.finance.exception.FinanceErrorCode;
 import com.umc.moneyif.domain.finance.repository.FinanceProfileRepository;
@@ -38,7 +39,7 @@ public class JudgmentEngineService implements JudgmentEngine {
     }
 
     private void validate(long amount, LocalDate purchaseDate) {
-        if (amount <= 0) {
+        if (amount <= 0 || amount > AmountLimit.MAX_AMOUNT) {
             throw new BaseException(FinanceErrorCode.INVALID_AMOUNT);
         }
         LocalDate today = LocalDate.now(clock);

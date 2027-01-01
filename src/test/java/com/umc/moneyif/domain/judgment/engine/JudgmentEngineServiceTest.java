@@ -142,6 +142,16 @@ class JudgmentEngineServiceTest {
     }
 
     @Test
+    @DisplayName("소비 금액은 10억 원까지만 받는다")
+    void limitsAmount() {
+        saveFinance();
+
+        assertEquals(JudgmentStatus.INSUFFICIENT, judge(1_000_000_000L, TODAY).status());
+        assertError(FinanceErrorCode.INVALID_AMOUNT, 1_000_000_001L, TODAY);
+        assertError(FinanceErrorCode.INVALID_AMOUNT, Long.MAX_VALUE, TODAY);
+    }
+
+    @Test
     @DisplayName("JudgmentEngine을 주입받으면 실제 계산이 연결된다")
     void injectsRealEngine() {
         assertInstanceOf(JudgmentEngineService.class, injectedEngine);

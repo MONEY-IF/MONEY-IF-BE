@@ -14,7 +14,7 @@ public interface JudgmentEngine {
      *   <li>잔액이나 하루 생활비가 없음: 409, FINANCE_409_1
      *   <li>구매일이 오늘부터 12개월을 넘음: 400, {@link JudgmentEngineErrorCode#PURCHASE_DATE_TOO_FAR}
      *   <li>구매일이 지난 날짜임: 400, {@link JudgmentEngineErrorCode#PURCHASE_DATE_PAST}
-     *   <li>금액이 0원 이하임: 400, FINANCE_400_1
+     *   <li>금액이 0원 이하이거나 10억 원을 넘음: 400, FINANCE_400_1
      * </ul>
      *
      * @param memberId     회원 ID
