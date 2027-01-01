@@ -139,10 +139,12 @@ class ValidationLogLeakTest {
     @DisplayName("서버 오류는 스택트레이스를 그대로 남긴다")
     void keepsStackTraceForServerError(CapturedOutput output) {
         // 값이 새지 않게 막다가 서버 오류의 원인까지 지워버리면 안 된다.
-        org.slf4j.LoggerFactory.getLogger(ValidationLogLeakTest.class)
-                .error("Exception : {}", "확인용", new IllegalStateException("확인용 서버 오류"));
+        // 핸들러를 직접 불러야 한다. 테스트가 로그를 찍으면 핸들러를 고쳐도 통과한다.
+        handler.handleException(new IllegalStateException("zzz-server-error-6610"));
 
-        assertTrue(output.getAll().contains("IllegalStateException"),
+        assertTrue(output.getAll().contains("java.lang.IllegalStateException: zzz-server-error-6610"),
+                "서버 오류의 예외 종류가 남지 않는다");
+        assertTrue(output.getAll().contains("at com.umc.moneyif.global.exception.ValidationLogLeakTest"),
                 "서버 오류의 스택트레이스가 남지 않는다");
     }
 }
