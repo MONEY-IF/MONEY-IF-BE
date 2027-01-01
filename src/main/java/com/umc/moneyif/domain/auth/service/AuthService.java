@@ -1,20 +1,12 @@
 package com.umc.moneyif.domain.auth.service;
 
 import com.umc.moneyif.domain.auth.dto.LoginRequest;
-import com.umc.moneyif.domain.auth.dto.LoginResponse;
 import com.umc.moneyif.domain.auth.dto.LoginResult;
-import com.umc.moneyif.domain.auth.entity.RefreshToken;
 import com.umc.moneyif.domain.auth.exception.AuthErrorCode;
-import com.umc.moneyif.domain.auth.jwt.JwtProperties;
-import com.umc.moneyif.domain.auth.jwt.JwtProvider;
-import com.umc.moneyif.domain.auth.jwt.TokenHasher;
-import com.umc.moneyif.domain.auth.repository.RefreshTokenRepository;
 import com.umc.moneyif.domain.member.entity.Member;
 import com.umc.moneyif.domain.member.entity.Provider;
 import com.umc.moneyif.domain.member.repository.MemberRepository;
 import com.umc.moneyif.global.exception.BaseException;
-import java.time.Clock;
-import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -25,12 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthService {
 
     private final MemberRepository memberRepository;
-    private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtProvider jwtProvider;
-    private final JwtProperties jwtProperties;
-    private final TokenHasher tokenHasher;
-    private final Clock clock;
+    private final TokenIssuer tokenIssuer;
 
     /**
      * 이메일과 비밀번호로 로그인한다.
@@ -57,24 +45,7 @@ public class AuthService {
             throw new BaseException(AuthErrorCode.LOGIN_FAILED);
         }
 
-        return issueTokens(member);
-    }
-
-    /**
-     * 토큰 두 개를 발급한다. 리프레시 토큰은 응답 본문이 아니라 쿠키로 나가므로
-     * {@link LoginResult}에 따로 담아 컨트롤러에 넘긴다.
-     */
-    private LoginResult issueTokens(Member member) {
-        String accessToken = jwtProvider.issueAccessToken(member.getMemberId());
-        String refreshToken = jwtProvider.issueRefreshToken(member.getMemberId());
-
-        LocalDateTime expiresAt = LocalDateTime.now(clock).plus(jwtProperties.refreshTokenExpiry());
-        refreshTokenRepository.save(
-                RefreshToken.issue(member, tokenHasher.hash(refreshToken), expiresAt));
-
-        LoginResponse response = new LoginResponse(accessToken,
-                jwtProperties.accessTokenExpiry().toSeconds());
-        return new LoginResult(response, refreshToken);
+        return tokenIssuer.issue(member);
     }
 
     // 가입할 때와 같은 방식으로 맞춘다.
