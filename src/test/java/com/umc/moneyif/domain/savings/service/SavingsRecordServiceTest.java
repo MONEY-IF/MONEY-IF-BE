@@ -20,6 +20,7 @@ import com.umc.moneyif.domain.reward.repository.RewardGrantRepository;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordPreviewResponse;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordRequest;
 import com.umc.moneyif.domain.savings.entity.SavingsPeriod;
+import com.umc.moneyif.domain.savings.entity.SavingsPlan;
 import com.umc.moneyif.domain.savings.exception.SavingsErrorCode;
 import com.umc.moneyif.domain.savings.repository.SavingsPeriodRepository;
 import com.umc.moneyif.domain.savings.repository.SavingsPlanRepository;
@@ -63,7 +64,8 @@ class SavingsRecordServiceTest {
         ReflectionTestUtils.setField(member, "memberId", 1L);
         ReflectionTestUtils.setField(member, "createdAt", LocalDateTime.of(2026, 12, 29, 0, 0));
         when(members.findByMemberIdForUpdate(1L)).thenReturn(Optional.of(member));
-        when(plans.existsByMember_MemberId(1L)).thenReturn(true);
+        when(plans.findByMember_MemberId(1L)).thenReturn(Optional.of(
+                SavingsPlan.builder().member(member).monthlyAmount(300000L).savingDay(25).build()));
         SavingsPeriod period = period(LocalDate.of(2026, 12, 26), LocalDate.of(2027, 1, 25));
         when(periods.findByMemberAndSavedOn(eq(1L), any())).thenReturn(Optional.of(period));
         when(rewards.findGrantedMilestones(10L)).thenReturn(Set.of(25, 50));
@@ -80,10 +82,13 @@ class SavingsRecordServiceTest {
         assertEquals(20, response.expectedRewardAcorn());
         assertEquals(50000L, response.amountToNextReward());
         verify(periods).findByMemberAndSavedOn(1L, savedOn);
-        var order = inOrder(members, syncService, periods);
+        var order = inOrder(members, plans, syncService, periods);
         order.verify(members).findByMemberIdForUpdate(1L);
-        order.verify(syncService).sync(any(Member.class), eq(today));
+        order.verify(plans).findByMember_MemberId(1L);
+        order.verify(syncService).sync(any(Member.class), any(SavingsPlan.class), eq(today));
         order.verify(periods).findByMemberAndSavedOn(1L, savedOn);
+        verify(plans, never()).existsByMember_MemberId(any());
+        org.mockito.Mockito.verifyNoMoreInteractions(plans);
         verify(records, never()).save(any());
         verify(rewards, never()).save(any());
         verify(periods, never()).save(any());
@@ -147,7 +152,7 @@ class SavingsRecordServiceTest {
 
     @Test
     void rejectsMissingPlan() {
-        when(plans.existsByMember_MemberId(1L)).thenReturn(false);
+        when(plans.findByMember_MemberId(1L)).thenReturn(Optional.empty());
 
         assertError(1L, request(today), SavingsErrorCode.PLAN_NOT_FOUND);
         verifyNoInteractions(syncService);

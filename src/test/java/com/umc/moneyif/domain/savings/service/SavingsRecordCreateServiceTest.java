@@ -30,6 +30,7 @@ import com.umc.moneyif.domain.reward.repository.RewardGrantRepository;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordCreateResponse;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordRequest;
 import com.umc.moneyif.domain.savings.entity.SavingsPeriod;
+import com.umc.moneyif.domain.savings.entity.SavingsPlan;
 import com.umc.moneyif.domain.savings.entity.SavingsRecord;
 import com.umc.moneyif.domain.savings.entity.SavingsRecordSourceType;
 import com.umc.moneyif.domain.savings.exception.SavingsErrorCode;
@@ -91,7 +92,8 @@ class SavingsRecordCreateServiceTest {
         guide = GuideProgress.builder().member(member).build();
 
         when(members.findByMemberIdForUpdate(1L)).thenReturn(Optional.of(member));
-        when(plans.existsByMember_MemberId(1L)).thenReturn(true);
+        when(plans.findByMember_MemberId(1L)).thenReturn(Optional.of(
+                SavingsPlan.builder().member(member).monthlyAmount(300000L).savingDay(25).build()));
         when(periods.findByMemberAndSavedOn(eq(1L), any())).thenReturn(Optional.of(period));
         when(moas.findByMember_MemberId(1L)).thenReturn(Optional.of(moa));
         when(guides.findByMember_MemberId(1L)).thenReturn(Optional.of(guide));
@@ -110,9 +112,11 @@ class SavingsRecordCreateServiceTest {
 
         InOrder order = inOrder(members, plans, syncService, periods);
         order.verify(members).findByMemberIdForUpdate(1L);
-        order.verify(plans).existsByMember_MemberId(1L);
-        order.verify(syncService).sync(member, today);
+        order.verify(plans).findByMember_MemberId(1L);
+        order.verify(syncService).sync(eq(member), any(SavingsPlan.class), eq(today));
         order.verify(periods).findByMemberAndSavedOn(1L, today);
+        verify(plans, never()).existsByMember_MemberId(any());
+        org.mockito.Mockito.verifyNoMoreInteractions(plans);
     }
 
     @Test

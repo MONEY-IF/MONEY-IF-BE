@@ -26,10 +26,12 @@ public class SavingsPeriodSyncService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void sync(Member member, LocalDate today) {
         planRepository.findByMember_MemberId(member.getMemberId())
-                .ifPresent(plan -> createMissingPeriods(member, plan, today));
+                .ifPresent(plan -> sync(member, plan, today));
     }
 
-    private void createMissingPeriods(Member member, SavingsPlan plan, LocalDate today) {
+    /** 같은 회원 잠금 안에서 이미 조회한 설정을 재사용하여 중복 SELECT를 피한다. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void sync(Member member, SavingsPlan plan, LocalDate today) {
         if (plan.getMonthlyAmount() <= 0) {
             return;
         }

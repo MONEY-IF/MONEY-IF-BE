@@ -4,6 +4,7 @@ import com.umc.moneyif.domain.member.entity.Member;
 import com.umc.moneyif.domain.member.repository.MemberRepository;
 import com.umc.moneyif.domain.savings.dto.SavingsSettlementPendingResponse;
 import com.umc.moneyif.domain.savings.entity.SavingsPeriod;
+import com.umc.moneyif.domain.savings.entity.SavingsPlan;
 import com.umc.moneyif.domain.savings.repository.SavingsPeriodRepository;
 import com.umc.moneyif.domain.savings.repository.SavingsPlanRepository;
 import com.umc.moneyif.domain.savings.repository.SavingsRecordRepository;
@@ -11,6 +12,7 @@ import com.umc.moneyif.global.exception.BaseException;
 import com.umc.moneyif.global.response.code.ErrorResponseCode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,13 +40,14 @@ public class SavingsSettlementService {
 
         LocalDate today = LocalDate.now(clock);
         // 기록 보충 전에 직전·현재 기간을 준비한 뒤 정산 전 확인 대상을 조회한다.
-        periodSyncService.sync(member, today);
+        Optional<SavingsPlan> plan = planRepository.findByMember_MemberId(memberId);
+        plan.ifPresent(value -> periodSyncService.sync(member, value, today));
 
         // 직전 기간이 제외됐거나 생성되지 않았어도 더 오래된 기간으로 대체하지 않는다.
-        SavingsPeriod period = planRepository.findByMember_MemberId(memberId)
-                .flatMap(plan -> {
+        SavingsPeriod period = plan
+                .flatMap(value -> {
                     LocalDate previousEndDate = periodCalculator.calculateFirstPeriod(
-                            today, plan.getSavingDay(), plan.isMonthEnd()).startDate().minusDays(1);
+                            today, value.getSavingDay(), value.isMonthEnd()).startDate().minusDays(1);
                     return periodRepository.findPendingSettlementByEndDate(memberId, previousEndDate, today);
                 })
                 .orElse(null);

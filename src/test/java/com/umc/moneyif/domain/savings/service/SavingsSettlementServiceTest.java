@@ -69,15 +69,16 @@ class SavingsSettlementServiceTest {
         assertEquals(300000L, response.period().targetAmount());
         assertEquals(250000L, response.period().savedAmount());
         assertEquals(new BigDecimal("83"), response.period().achievementRate());
-        var order = inOrder(members, syncService, periods);
+        var order = inOrder(members, plans, syncService, periods);
         order.verify(members).findByMemberIdForUpdate(1L);
+        order.verify(plans).findByMember_MemberId(1L);
         order.verify(syncService).sync(org.mockito.ArgumentMatchers.any(Member.class),
+                org.mockito.ArgumentMatchers.any(SavingsPlan.class),
                 org.mockito.ArgumentMatchers.eq(today));
         order.verify(periods).findPendingSettlementByEndDate(1L, today.minusDays(1), today);
         verify(periods, never()).findPendingSettlements(org.mockito.ArgumentMatchers.anyLong(),
                 org.mockito.ArgumentMatchers.any(LocalDate.class));
         verify(records).sumAmountByPeriodId(11L);
-        verify(plans).findByMember_MemberId(1L);
         verifyNoMoreInteractions(members, periods, records, plans, syncService);
     }
 
@@ -139,13 +140,13 @@ class SavingsSettlementServiceTest {
     }
 
     @Test
-    void missingPlanSkipsPeriodQueryAfterSync() {
+    void missingPlanSkipsSyncAndPeriodQuery() {
         when(plans.findByMember_MemberId(1L)).thenReturn(Optional.empty());
 
         SavingsSettlementPendingResponse response = service.pending(1L);
 
         assertNull(response.period());
-        verifyNoInteractions(periods, records);
+        verifyNoInteractions(syncService, periods, records);
     }
 
     @Test
@@ -217,11 +218,12 @@ class SavingsSettlementServiceTest {
     void preparationFailureStopsPendingQueries() {
         BaseException failure = new BaseException(ErrorResponseCode.SERVER_ERROR);
         doThrow(failure).when(syncService).sync(org.mockito.ArgumentMatchers.any(Member.class),
+                org.mockito.ArgumentMatchers.any(SavingsPlan.class),
                 org.mockito.ArgumentMatchers.eq(today));
 
         BaseException exception = assertThrows(BaseException.class, () -> service.pending(1L));
         assertEquals(ErrorResponseCode.SERVER_ERROR, exception.getBaseResponseCode());
-        verifyNoInteractions(periods, records, plans);
+        verifyNoInteractions(periods, records);
     }
 
     private SavingsPeriod period(Long id, LocalDate start) {

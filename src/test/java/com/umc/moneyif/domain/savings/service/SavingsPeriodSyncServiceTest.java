@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -70,6 +71,24 @@ class SavingsPeriodSyncServiceTest {
 
         service.sync(member, today);
         assertEquals(4, stored.size());
+        verify(plans, times(2)).findByMember_MemberId(1L);
+    }
+
+    @Test
+    void reusesProvidedPlanWithoutReadingItAgainAndConsumesReservationOnce() {
+        addPeriod(LocalDate.of(2027, 2, 28), false);
+        ReflectionTestUtils.setField(plan, "nextRest", true);
+
+        service.sync(member, plan, today);
+        service.sync(member, plan, today);
+
+        verifyNoInteractions(plans);
+        assertEquals(4, stored.size());
+        assertTrue(stored.get(1).isRest());
+        assertEquals(0L, stored.get(1).getTargetAmount());
+        assertFalse(stored.get(2).isRest());
+        assertEquals(300000L, stored.get(2).getTargetAmount());
+        assertFalse(plan.isNextRest());
     }
 
     @Test

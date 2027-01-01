@@ -17,6 +17,7 @@ import com.umc.moneyif.domain.savings.dto.SavingsRecordCancelResponse;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordPreviewResponse;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordRequest;
 import com.umc.moneyif.domain.savings.entity.SavingsPeriod;
+import com.umc.moneyif.domain.savings.entity.SavingsPlan;
 import com.umc.moneyif.domain.savings.entity.SavingsRecord;
 import com.umc.moneyif.domain.savings.entity.SavingsRecordSourceType;
 import com.umc.moneyif.domain.savings.exception.SavingsErrorCode;
@@ -192,12 +193,11 @@ public class SavingsRecordService {
         if (request.savedOn().isAfter(today)) {
             throw new BaseException(ErrorResponseCode.BAD_REQUEST_ERROR);
         }
-        if (!planRepository.existsByMember_MemberId(memberId)) {
-            throw new BaseException(SavingsErrorCode.PLAN_NOT_FOUND);
-        }
+        SavingsPlan plan = planRepository.findByMember_MemberId(memberId)
+                .orElseThrow(() -> new BaseException(SavingsErrorCode.PLAN_NOT_FOUND));
         // 정산 준비 요청을 거치지 않아도 기록에 필요한 기간을 먼저 확보한다.
         // 위의 입력·설정 검증을 통과한 경우에만 기간 생성과 쉬기 예약 소비를 진행한다.
-        periodSyncService.sync(member, today);
+        periodSyncService.sync(member, plan, today);
         // 가입일이 아닌 실제 저축일이 포함된 기간을 찾는다. 양 끝 날짜도 허용한다.
         SavingsPeriod period = periodRepository.findByMemberAndSavedOn(memberId, request.savedOn())
                 .orElseThrow(() -> new BaseException(ErrorResponseCode.BAD_REQUEST_ERROR));
