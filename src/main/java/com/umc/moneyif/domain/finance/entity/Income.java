@@ -58,4 +58,11 @@ public class Income extends BaseEntity {
         this.dayOfMonth = dayOfMonth;
         this.primary = primary;
     }
+
+    /** 대표 수입일 여부는 온보딩에서만 정하므로 여기서 바꾸지 않는다. */
+    public void update(String name, Long amount, Integer dayOfMonth) {
+        this.name = name;
+        this.amount = amount;
+        this.dayOfMonth = dayOfMonth;
+    }
 }
