@@ -1,5 +1,7 @@
 package com.umc.moneyif.domain.finance.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.OptBoolean;
 import com.umc.moneyif.domain.finance.constant.AmountLimit;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
@@ -20,6 +22,8 @@ public record PlannedExpenseUpdateRequest(
     Long amount,
 
     @Schema(description = "돈이 나갈 날. 오늘부터 입력할 수 있다.", example = "2027-12-20")
+    // 시각이 붙은 값은 시간대 때문에 하루 앞당겨질 수 있어 날짜만 받는다.
+    @JsonFormat(pattern = "uuuu-MM-dd", lenient = OptBoolean.FALSE)
     LocalDate plannedDate
 ) {
 }

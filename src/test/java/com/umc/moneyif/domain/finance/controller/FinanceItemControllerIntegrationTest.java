@@ -194,6 +194,9 @@ class FinanceItemControllerIntegrationTest {
                         ? Stream.of(
                                 Arguments.of(path, "plannedDate", "null"),
                                 Arguments.of(path, "plannedDate", "\"2099-02-30\""),
+                                // 시각이 붙은 값은 시간대 때문에 하루 앞당겨 저장될 수 있다.
+                                Arguments.of(path, "plannedDate",
+                                        "\"2099-01-31T15:00:00.000Z\""),
                                 Arguments.of(path, "plannedDate", "\"+10000-01-01\""))
                         : Stream.of(
                                 Arguments.of(path, "dayOfMonth", "null"),
