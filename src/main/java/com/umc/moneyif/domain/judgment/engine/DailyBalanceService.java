@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class DailyBalanceService {
 
-    private static final int DEFAULT_MONTHS = 3;
+    private static final int MONTHS_AFTER_PURCHASE = 3;
     private static final int MAX_MONTHS = 12;
 
     private final FinanceProfileRepository financeProfileRepository;
@@ -41,7 +41,7 @@ public class DailyBalanceService {
 
     /**
      * 소비하지 않을 때의 날짜별 잔액을 오늘부터 날짜순으로 돌려준다.
-     * 기본 3개월이고, 구매일이나 예정지출이 더 멀면 그날까지, 최대 12개월까지 계산한다.
+     * 구매일 뒤 3개월까지이고, 예정지출이 더 멀면 그날까지, 최대 오늘부터 12개월까지 계산한다.
      * 잔액이나 하루 생활비가 없으면 PROFILE_REQUIRED 오류를 던진다.
      *
      * @param purchaseDate 구매 예정일. 오늘부터 12개월 안의 날짜여야 하며 부르는 쪽에서 확인한다.
@@ -65,7 +65,8 @@ public class DailyBalanceService {
 
     private LocalDate endDate(LocalDate today, LocalDate purchaseDate,
             List<PlannedExpense> plannedExpenses) {
-        LocalDate endDate = later(today.plusMonths(DEFAULT_MONTHS), purchaseDate);
+        // 구매일까지만 보면 구매한 뒤 다음 수입 전에 잔액이 모자라는 것을 놓친다.
+        LocalDate endDate = purchaseDate.plusMonths(MONTHS_AFTER_PURCHASE);
         for (PlannedExpense expense : plannedExpenses) {
             endDate = later(endDate, expense.getPlannedDate());
         }
