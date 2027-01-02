@@ -7,4 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface FixedExpenseRepository extends JpaRepository<FixedExpense, Long> {
 
     List<FixedExpense> findAllByMember_MemberId(Long memberId);
+
+    List<FixedExpense> findAllByMember_MemberIdOrderByFixedExpenseIdAsc(Long memberId);
 }
