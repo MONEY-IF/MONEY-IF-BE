@@ -51,4 +51,10 @@ public class FixedExpense extends BaseEntity {
         this.amount = amount;
         this.dayOfMonth = dayOfMonth;
     }
+
+    public void update(String name, Long amount, Integer dayOfMonth) {
+        this.name = name;
+        this.amount = amount;
+        this.dayOfMonth = dayOfMonth;
+    }
 }

@@ -48,4 +48,10 @@ public class PlannedExpense extends BaseEntity {
         this.amount = amount;
         this.plannedDate = plannedDate;
     }
+
+    public void update(String name, Long amount, LocalDate plannedDate) {
+        this.name = name;
+        this.amount = amount;
+        this.plannedDate = plannedDate;
+    }
 }
