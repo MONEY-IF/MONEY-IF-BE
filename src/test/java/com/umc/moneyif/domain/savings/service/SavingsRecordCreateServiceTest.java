@@ -30,6 +30,7 @@ import com.umc.moneyif.domain.reward.repository.RewardGrantRepository;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordCreateResponse;
 import com.umc.moneyif.domain.savings.dto.SavingsRecordRequest;
 import com.umc.moneyif.domain.savings.entity.SavingsPeriod;
+import com.umc.moneyif.domain.savings.entity.SavingsPlan;
 import com.umc.moneyif.domain.savings.entity.SavingsRecord;
 import com.umc.moneyif.domain.savings.entity.SavingsRecordSourceType;
 import com.umc.moneyif.domain.savings.exception.SavingsErrorCode;
@@ -65,6 +66,7 @@ class SavingsRecordCreateServiceTest {
     private final MoaRepository moas = mock(MoaRepository.class);
     private final GuideProgressRepository guides = mock(GuideProgressRepository.class);
     private final AcornTransactionRepository transactions = mock(AcornTransactionRepository.class);
+    private final SavingsPeriodSyncService syncService = mock(SavingsPeriodSyncService.class);
     private final LocalDate today = LocalDate.of(2026, 12, 29);
     private SavingsRecordService service;
     private Member member;
@@ -76,7 +78,7 @@ class SavingsRecordCreateServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-12-28T15:30:00Z"), ZoneId.of("Asia/Seoul"));
         service = new SavingsRecordService(members, plans, periods, records, settlements,
-                rewards, moas, guides, transactions, new SavingsRecordCalculator(20), clock);
+                rewards, moas, guides, transactions, new SavingsRecordCalculator(20), clock, syncService);
         member = Member.createLocal("create@example.com", "test-hash", "create");
         ReflectionTestUtils.setField(member, "memberId", 1L);
         ReflectionTestUtils.setField(member, "createdAt", LocalDateTime.of(2026, 12, 29, 0, 0));
@@ -90,7 +92,8 @@ class SavingsRecordCreateServiceTest {
         guide = GuideProgress.builder().member(member).build();
 
         when(members.findByMemberIdForUpdate(1L)).thenReturn(Optional.of(member));
-        when(plans.existsByMember_MemberId(1L)).thenReturn(true);
+        when(plans.findByMember_MemberId(1L)).thenReturn(Optional.of(
+                SavingsPlan.builder().member(member).monthlyAmount(300000L).savingDay(25).build()));
         when(periods.findByMemberAndSavedOn(eq(1L), any())).thenReturn(Optional.of(period));
         when(moas.findByMember_MemberId(1L)).thenReturn(Optional.of(moa));
         when(guides.findByMember_MemberId(1L)).thenReturn(Optional.of(guide));
@@ -101,6 +104,19 @@ class SavingsRecordCreateServiceTest {
             return record;
         });
         when(rewards.save(any(RewardGrant.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void preparesPeriodAfterLockAndBeforeFindingRecordDate() {
+        service.create(1L, new SavingsRecordRequest(100000L, today));
+
+        InOrder order = inOrder(members, plans, syncService, periods);
+        order.verify(members).findByMemberIdForUpdate(1L);
+        order.verify(plans).findByMember_MemberId(1L);
+        order.verify(syncService).sync(eq(member), any(SavingsPlan.class), eq(today));
+        order.verify(periods).findByMemberAndSavedOn(1L, today);
+        verify(plans, never()).existsByMember_MemberId(any());
+        org.mockito.Mockito.verifyNoMoreInteractions(plans);
     }
 
     @Test

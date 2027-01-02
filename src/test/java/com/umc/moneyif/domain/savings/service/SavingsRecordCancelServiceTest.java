@@ -54,6 +54,7 @@ class SavingsRecordCancelServiceTest {
     private final MoaRepository moas = mock(MoaRepository.class);
     private final GuideProgressRepository guides = mock(GuideProgressRepository.class);
     private final AcornTransactionRepository transactions = mock(AcornTransactionRepository.class);
+    private final SavingsPeriodSyncService syncService = mock(SavingsPeriodSyncService.class);
     private SavingsRecordService service;
     private Member member;
     private SavingsPeriod period;
@@ -64,7 +65,7 @@ class SavingsRecordCancelServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-12-30T03:00:00Z"), ZoneId.of("Asia/Seoul"));
         service = new SavingsRecordService(members, plans, periods, records, settlements,
-                rewards, moas, guides, transactions, new SavingsRecordCalculator(20), clock);
+                rewards, moas, guides, transactions, new SavingsRecordCalculator(20), clock, syncService);
         member = Member.createLocal("cancel@example.com", "test-hash", "cancel");
         ReflectionTestUtils.setField(member, "memberId", 1L);
         period = SavingsPeriod.builder().member(member).baseAmount(300000L).targetAmount(300000L)

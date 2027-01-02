@@ -58,7 +58,8 @@ class SavingsSettlementExecutionServiceTest {
             records, settlements, rewards, ledger,
             new SavingsSettlementCalculator(new SavingsRecordCalculator(20)), clock);
     private final SavingsSettlementExecutionService service = new SavingsSettlementExecutionService(
-            members, moas, plans, periods, new SavingsPeriodCalculator(), processor, clock);
+            members, moas, periods,
+            new SavingsPeriodSyncService(plans, periods, new SavingsPeriodCalculator()), processor, clock);
     private final List<SavingsPeriod> storedPeriods = new ArrayList<>();
     private final List<SavingsSettlement> storedSettlements = new ArrayList<>();
     private Member member;
