@@ -155,4 +155,14 @@ class JwtProviderTest {
         String second = providerAt(NOW.plusSeconds(1)).issueAccessToken(MEMBER_ID);
         assertNotEquals(first, second);
     }
+
+    @Test
+    @DisplayName("같은 회원에게 같은 초에 발급해도 토큰이 서로 다르다")
+    void issuesDifferentTokenWithinSameSecond() {
+        // 시각을 고정했으므로 발급 시각과 만료 시각이 완전히 같다. jti가 없으면 두 토큰이 같아져
+        // 리프레시 토큰 해시의 유니크 제약에 걸린다.
+        JwtProvider provider = providerAt(NOW);
+        assertNotEquals(provider.issueRefreshToken(MEMBER_ID), provider.issueRefreshToken(MEMBER_ID));
+        assertNotEquals(provider.issueAccessToken(MEMBER_ID), provider.issueAccessToken(MEMBER_ID));
+    }
 }

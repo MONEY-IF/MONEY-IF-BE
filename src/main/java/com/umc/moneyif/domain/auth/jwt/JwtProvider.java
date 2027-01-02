@@ -12,6 +12,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
 import javax.crypto.SecretKey;
 import org.springframework.stereotype.Component;
 
@@ -69,9 +70,14 @@ public class JwtProvider {
         return issue(memberId, TokenType.REFRESH, refreshTokenExpiry);
     }
 
+    /**
+     * 토큰마다 jti에 무작위 값을 넣는다. 없으면 같은 회원에게 같은 초에 발급한 토큰이
+     * 글자까지 똑같아져, 리프레시 토큰 해시의 유니크 제약에 걸려 500이 난다.
+     */
     private String issue(Long memberId, TokenType tokenType, Duration expiry) {
         Instant now = clock.instant();
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(String.valueOf(memberId))
                 .claim(CLAIM_TOKEN_TYPE, tokenType.name())
                 .issuedAt(Date.from(now))
