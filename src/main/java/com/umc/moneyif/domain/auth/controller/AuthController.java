@@ -56,13 +56,15 @@ public class AuthController {
 
     @PostMapping("/signup")
     @Operation(summary = "이메일 회원가입",
-            description = "이메일 인증을 마친 뒤 30분 안에 호출합니다. 약관 4개는 동의하지 않은 것도 "
+            description = "이메일 인증을 마친 뒤 30분 안에 호출합니다. 인증번호 확인 응답의 "
+                    + "verificationToken을 그대로 보냅니다. 약관 4개는 동의하지 않은 것도 "
                     + "isAgreed: false로 모두 보냅니다. 가입하면 바로 로그인된 상태가 되며, "
                     + "응답은 로그인과 같습니다(리프레시 토큰은 HttpOnly 쿠키).")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "가입 성공"),
             @ApiResponse(responseCode = "400",
-                    description = "입력값 오류(문구를 그대로 표시), 이메일 인증 안 됨(AUTH_400_5), "
+                    description = "입력값 오류(문구를 그대로 표시), "
+                            + "이메일 인증 안 됨·증명값 없음·만료·인증 후 번호 재발급(AUTH_400_5), "
                             + "필수 약관 미동의(AUTH_400_6)"),
             @ApiResponse(responseCode = "409",
                     description = "이메일로 가입된 이메일(AUTH_409_1), 카카오로 가입된 이메일(AUTH_409_2)")

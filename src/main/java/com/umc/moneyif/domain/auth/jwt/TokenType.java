@@ -8,5 +8,8 @@ public enum TokenType {
 
     ACCESS,
 
-    REFRESH
+    REFRESH,
+
+    /** 이메일 인증을 마친 사람에게 주는 가입용 증명값. 로그인 토큰으로는 쓸 수 없다. */
+    VERIFICATION
 }

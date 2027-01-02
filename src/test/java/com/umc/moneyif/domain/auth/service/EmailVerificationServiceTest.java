@@ -13,6 +13,7 @@ import com.umc.moneyif.domain.auth.dto.RetryAfter;
 import com.umc.moneyif.domain.auth.entity.EmailVerification;
 import com.umc.moneyif.domain.auth.entity.VerificationPurpose;
 import com.umc.moneyif.domain.auth.exception.AuthErrorCode;
+import com.umc.moneyif.domain.auth.jwt.JwtProvider;
 import com.umc.moneyif.domain.auth.repository.EmailVerificationRepository;
 import com.umc.moneyif.domain.member.entity.Member;
 import com.umc.moneyif.domain.member.repository.MemberRepository;
@@ -72,6 +73,7 @@ class EmailVerificationServiceTest {
     @Autowired private MemberRepository memberRepository;
     @Autowired private EmailVerificationProperties properties;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private JwtProvider jwtProvider;
     @Autowired private Clock clock;
     @Autowired private MailSender mailSender;
 
@@ -189,13 +191,16 @@ class EmailVerificationServiceTest {
     }
 
     @Test
-    @DisplayName("맞는 번호를 넣으면 인증되고 verified_at이 남는다")
+    @DisplayName("맞는 번호를 넣으면 인증되고, 그 인증 ID가 든 가입용 증명값을 준다")
     void confirmsWithCorrectCode() {
         String code = sendAndReadCode();
 
         var response = service.confirm(new EmailVerificationConfirmRequest(EMAIL, code));
+        EmailVerification verified = verificationRepository.findAll().get(0);
         assertNotNull(response.verifiedUntil());
-        assertNotNull(verificationRepository.findAll().get(0).getVerifiedAt());
+        assertNotNull(verified.getVerifiedAt());
+        assertEquals(verified.getEmailVerificationId(),
+                jwtProvider.readVerificationId(response.verificationToken()).orElseThrow());
     }
 
     @Test

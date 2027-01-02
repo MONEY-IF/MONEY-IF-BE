@@ -19,6 +19,12 @@ public record SignupRequest(
         @Size(max = 255, message = "이메일은 255자 이하여야 합니다.")
         String email,
 
+        /**
+         * 인증번호 확인 응답으로 받은 증명값. 검증 애노테이션을 달지 않는다. 비었거나 틀렸거나
+         * 만료됐으면 모두 같은 AUTH_400_5로 "인증을 다시 하세요"를 알려야 하기 때문이다.
+         */
+        String verificationToken,
+
         @Password
         String password,
 
@@ -30,9 +36,10 @@ public record SignupRequest(
         email = (email == null) ? null : email.trim();
     }
 
-    /** 비밀번호가 로그나 디버거에 찍히지 않도록 가린다. */
+    /** 비밀번호와 증명값이 로그나 디버거에 찍히지 않도록 가린다. */
     @Override
     public String toString() {
-        return "SignupRequest[email=" + email + ", password=****, agreements=" + agreements + "]";
+        return "SignupRequest[email=" + email + ", verificationToken=****, password=****, agreements="
+                + agreements + "]";
     }
 }

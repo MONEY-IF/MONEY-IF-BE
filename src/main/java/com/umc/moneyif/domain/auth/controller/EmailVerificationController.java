@@ -46,7 +46,8 @@ public class EmailVerificationController {
 
     @PostMapping("/confirm")
     @Operation(summary = "인증번호 확인",
-            description = "가장 최근에 발급된 인증번호만 유효합니다. 5번 틀리면 다시 요청해야 합니다.")
+            description = "가장 최근에 발급된 인증번호만 유효합니다. 5번 틀리면 다시 요청해야 합니다. "
+                    + "성공하면 verificationToken을 주며, 가입 요청에 그대로 넣어 보냅니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "인증 성공"),
             @ApiResponse(responseCode = "400",

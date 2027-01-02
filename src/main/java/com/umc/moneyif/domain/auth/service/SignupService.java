@@ -5,6 +5,7 @@ import com.umc.moneyif.domain.auth.dto.SignupRequest;
 import com.umc.moneyif.domain.auth.entity.EmailVerification;
 import com.umc.moneyif.domain.auth.entity.VerificationPurpose;
 import com.umc.moneyif.domain.auth.exception.AuthErrorCode;
+import com.umc.moneyif.domain.auth.jwt.JwtProvider;
 import com.umc.moneyif.domain.auth.repository.EmailVerificationRepository;
 import com.umc.moneyif.domain.member.entity.Member;
 import com.umc.moneyif.domain.member.repository.MemberRepository;
@@ -13,6 +14,7 @@ import com.umc.moneyif.domain.member.service.MemberRegistrar;
 import com.umc.moneyif.global.exception.BaseException;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -30,6 +32,7 @@ public class SignupService {
     private final TokenIssuer tokenIssuer;
     private final PasswordEncoder passwordEncoder;
     private final EmailVerificationProperties verificationProperties;
+    private final JwtProvider jwtProvider;
     private final Clock clock;
 
     /**
@@ -49,7 +52,7 @@ public class SignupService {
         memberRepository.findByEmail(email).ifPresent(member -> {
             throw new BaseException(AuthErrorCode.emailRegistered(member.getProvider()));
         });
-        if (!isVerified(email, now)) {
+        if (!isVerified(email, request.verificationToken(), now)) {
             throw new BaseException(AuthErrorCode.EMAIL_NOT_VERIFIED);
         }
 
@@ -59,13 +62,24 @@ public class SignupService {
     }
 
     /**
-     * 가장 최근 인증번호로 인증을 마쳤고, 그 뒤 유효 시간(30분)이 지나지 않았는지.
-     * 인증 후 번호를 다시 받았다면 가장 최근 번호는 인증 전이라 다시 인증해야 한다.
+     * 가입을 요청한 사람이 이 이메일의 인증을 직접 마쳤는지.
+     *
+     * <p>이메일이 인증됐는지만 보면 안 된다. A가 인증을 마친 뒤 30분 안에, 인증번호를 모르는
+     * B가 A의 이메일로 먼저 가입할 수 있기 때문이다. 그래서 인증번호를 맞힌 요청에만 준
+     * 증명값을 받아, 그 안의 인증 ID가 이 이메일의 가장 최근 인증과 같은지 본다.
+     *
+     * <p>가장 최근 인증이어야 하므로, 인증 후 번호를 다시 받았다면 다시 인증해야 한다.
+     * 증명값에도 만료가 있지만 인증 시각 기준 30분도 DB로 한 번 더 확인한다.
      */
-    private boolean isVerified(String email, LocalDateTime now) {
+    private boolean isVerified(String email, String verificationToken, LocalDateTime now) {
+        Optional<Long> provenId = jwtProvider.readVerificationId(verificationToken);
+        if (provenId.isEmpty()) {
+            return false;
+        }
         return verificationRepository
                 .findFirstByEmailAndPurposeOrderByCreatedAtDescEmailVerificationIdDesc(
                         email, VerificationPurpose.SIGNUP)
+                .filter(latest -> latest.getEmailVerificationId().equals(provenId.get()))
                 .map(EmailVerification::getVerifiedAt)
                 .filter(verifiedAt -> now.isBefore(
                         verifiedAt.plus(verificationProperties.verifiedValidity())))

@@ -11,9 +11,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.umc.moneyif.domain.auth.jwt.JwtProvider;
 import com.umc.moneyif.domain.member.entity.Member;
 import com.umc.moneyif.domain.member.repository.MemberRepository;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -49,12 +51,17 @@ class SignupApiTest {
     private static final String URL = "/api/auth/signup";
     private static final String EMAIL = "signup-test@moneyif.test";
     private static final String PASSWORD = "moneyif2027";
+    private static final String OTHER_EMAIL = "signup-other@moneyif.test";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private MemberRepository memberRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private Clock clock;
+    @Autowired private JwtProvider jwtProvider;
+
+    /** 인증번호 확인 응답으로 받았을 증명값. 인증 기록을 넣을 때 그 행의 ID로 만든다. */
+    private String proof;
 
     @BeforeEach
     @AfterEach
@@ -64,35 +71,56 @@ class SignupApiTest {
                     + " where member_id in (select member_id from member where email = ?)", EMAIL);
         }
         jdbcTemplate.update("delete from member where email = ?", EMAIL);
-        jdbcTemplate.update("delete from email_verification where email = ?", EMAIL);
+        jdbcTemplate.update("delete from email_verification where email in (?, ?)", EMAIL, OTHER_EMAIL);
     }
 
-    /** 인증을 마친 기록을 남긴다. 인증번호 발송·확인은 따로 테스트하므로 결과만 넣는다. */
-    private void verifiedAt(LocalDateTime verifiedAt) {
+    /**
+     * 인증을 마친 기록을 남기고, 그 인증에 대한 증명값을 만든다. 인증번호 발송·확인은 따로
+     * 테스트하므로 결과만 넣는다.
+     */
+    private String verifiedAt(String email, LocalDateTime verifiedAt) {
         jdbcTemplate.update("""
                 insert into email_verification
                     (email, code, purpose, attempt_count, expires_at, verified_at, created_at, updated_at)
                 values (?, '123456', 'SIGNUP', 0, ?, ?, ?, ?)
-                """, EMAIL, verifiedAt.plusMinutes(5), verifiedAt, verifiedAt, verifiedAt);
+                """, email, verifiedAt.plusMinutes(5), verifiedAt, verifiedAt, verifiedAt);
+        Long id = jdbcTemplate.queryForObject(
+                "select max(email_verification_id) from email_verification where email = ?",
+                Long.class, email);
+        return jwtProvider.issueVerificationToken(id, Duration.ofMinutes(30));
+    }
+
+    private void verifiedAt(LocalDateTime verifiedAt) {
+        proof = verifiedAt(EMAIL, verifiedAt);
     }
 
     private void verifiedJustNow() {
         verifiedAt(LocalDateTime.now(clock).minusMinutes(1));
     }
 
-    private static String body(String email, String password, boolean age14, boolean service,
-            boolean privacy, boolean notification) {
+    private static String body(String email, String token, String password, boolean age14,
+            boolean service, boolean privacy, boolean notification) {
+        String tokenJson = token == null ? "null" : "\"" + token + "\"";
         return """
-                {"email":"%s","password":"%s","agreements":[
+                {"email":"%s","verificationToken":%s,"password":"%s","agreements":[
                   {"termsType":"AGE_14","isAgreed":%s},
                   {"termsType":"SERVICE","isAgreed":%s},
                   {"termsType":"PRIVACY","isAgreed":%s},
                   {"termsType":"NOTIFICATION","isAgreed":%s}]}
-                """.formatted(email, password, age14, service, privacy, notification);
+                """.formatted(email, tokenJson, password, age14, service, privacy, notification);
     }
 
-    private static String body(String password) {
+    private String body(String email, String password, boolean age14, boolean service,
+            boolean privacy, boolean notification) {
+        return body(email, proof, password, age14, service, privacy, notification);
+    }
+
+    private String body(String password) {
         return body(EMAIL, password, true, true, true, false);
+    }
+
+    private String bodyWithProof(String token) {
+        return body(EMAIL, token, PASSWORD, true, true, true, false);
     }
 
     private ResultActions signup(String json) throws Exception {
@@ -259,6 +287,25 @@ class SignupApiTest {
                 .andExpect(jsonPath("$.code").value("AUTH_400_5"));
 
         assertEquals(0, memberCount());
+    }
+
+    @Test
+    @DisplayName("A가 인증한 이메일로 인증번호를 모르는 B가 가입하려 하면 AUTH_400_5이고, A는 가입된다")
+    void rejectsSignupWithoutOwnVerification() throws Exception {
+        verifiedJustNow();
+        String proofOfA = proof;
+        // B는 자기 이메일을 인증해서 정상적인 증명값을 갖고 있다. 하지만 A의 이메일 인증은 아니다.
+        String proofOfOtherEmail = verifiedAt(OTHER_EMAIL, LocalDateTime.now(clock).minusMinutes(1));
+
+        for (String stolen : new String[]{null, "", "not-a-jwt", proofOfOtherEmail,
+                jwtProvider.issueAccessToken(1L)}) {
+            signup(bodyWithProof(stolen))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("AUTH_400_5"));
+        }
+        assertEquals(0, memberCount());
+
+        signup(bodyWithProof(proofOfA)).andExpect(status().isCreated());
     }
 
     @Test
