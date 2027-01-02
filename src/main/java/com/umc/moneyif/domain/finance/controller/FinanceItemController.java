@@ -57,7 +57,7 @@ public class FinanceItemController {
             description = "보낸 값만 바꿉니다. 빼거나 null로 보낸 값은 그대로 두고, 이름은 빈 문자열을 보내면 지워집니다. isPrimary는 바뀌지 않습니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "수정 성공"),
-            @ApiResponse(responseCode = "400", description = "필수값 누락, 1원~10억 원이나 1~31일을 벗어난 값, 50자를 넘는 이름"),
+            @ApiResponse(responseCode = "400", description = "1원~10억 원이나 1~31일을 벗어난 값, 50자를 넘는 이름"),
             @ApiResponse(responseCode = "401", description = "토큰 누락·만료·유효하지 않음 또는 회원 정보 없음"),
             @ApiResponse(responseCode = "404", description = "없는 항목이거나 다른 회원의 항목 (FINANCE_404_1)"),
             @ApiResponse(responseCode = "500", description = "서버 내부 오류")
@@ -111,7 +111,7 @@ public class FinanceItemController {
             description = "보낸 값만 바꿉니다. 빼거나 null로 보낸 값은 그대로 두고, 이름은 빈 문자열을 보내면 지워집니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "수정 성공"),
-            @ApiResponse(responseCode = "400", description = "필수값 누락, 1원~10억 원이나 1~31일을 벗어난 값, 50자를 넘는 이름"),
+            @ApiResponse(responseCode = "400", description = "1원~10억 원이나 1~31일을 벗어난 값, 50자를 넘는 이름"),
             @ApiResponse(responseCode = "401", description = "토큰 누락·만료·유효하지 않음 또는 회원 정보 없음"),
             @ApiResponse(responseCode = "404", description = "없는 항목이거나 다른 회원의 항목 (FINANCE_404_1)"),
             @ApiResponse(responseCode = "500", description = "서버 내부 오류")
@@ -165,7 +165,7 @@ public class FinanceItemController {
             description = "보낸 값만 바꿉니다. 빼거나 null로 보낸 값은 그대로 두고, 이름은 빈 문자열을 보내면 지워집니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "수정 성공"),
-            @ApiResponse(responseCode = "400", description = "필수값 누락, 1원~10억 원을 벗어난 금액, 50자를 넘는 이름, 지난 날짜 (FINANCE_400_2)"),
+            @ApiResponse(responseCode = "400", description = "1원~10억 원을 벗어난 금액, 50자를 넘는 이름, 지난 날짜 (FINANCE_400_2)"),
             @ApiResponse(responseCode = "401", description = "토큰 누락·만료·유효하지 않음 또는 회원 정보 없음"),
             @ApiResponse(responseCode = "404", description = "없는 항목이거나 다른 회원의 항목 (FINANCE_404_1)"),
             @ApiResponse(responseCode = "500", description = "서버 내부 오류")
