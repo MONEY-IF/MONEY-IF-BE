@@ -19,6 +19,7 @@ import com.umc.moneyif.domain.auth.jwt.RefreshTokenCookieProperties;
 import java.time.Duration;
 import com.umc.moneyif.domain.auth.exception.AuthErrorCode;
 import com.umc.moneyif.domain.auth.service.AuthService;
+import com.umc.moneyif.domain.auth.service.SignupService;
 import com.umc.moneyif.global.exception.BaseException;
 import com.umc.moneyif.global.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,7 +46,7 @@ class AuthControllerTest {
         RefreshTokenCookieFactory cookieFactory = new RefreshTokenCookieFactory(
                 jwtProperties, new RefreshTokenCookieProperties(true));
 
-        mvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, cookieFactory))
+        mvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, mock(SignupService.class), cookieFactory))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }

@@ -32,7 +32,7 @@ public class EmailVerificationController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "발송 성공"),
             @ApiResponse(responseCode = "400", description = "이메일 형식 오류"),
-            @ApiResponse(responseCode = "409", description = "이미 가입된 이메일 (AUTH_409_1)"),
+            @ApiResponse(responseCode = "409", description = "이메일로 가입된 이메일(AUTH_409_1), 카카오로 가입된 이메일(AUTH_409_2)"),
             @ApiResponse(responseCode = "429",
                     description = "재발송 대기 중(AUTH_429_1, data.retryAfterSeconds에 남은 초) "
                             + "또는 24시간 횟수 초과(AUTH_429_2)"),
@@ -46,7 +46,8 @@ public class EmailVerificationController {
 
     @PostMapping("/confirm")
     @Operation(summary = "인증번호 확인",
-            description = "가장 최근에 발급된 인증번호만 유효합니다. 5번 틀리면 다시 요청해야 합니다.")
+            description = "가장 최근에 발급된 인증번호만 유효합니다. 5번 틀리면 다시 요청해야 합니다. "
+                    + "성공하면 verificationToken을 주며, 가입 요청에 그대로 넣어 보냅니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "인증 성공"),
             @ApiResponse(responseCode = "400",

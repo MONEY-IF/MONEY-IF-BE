@@ -7,6 +7,7 @@ import com.umc.moneyif.domain.auth.dto.EmailVerificationResponse;
 import com.umc.moneyif.domain.auth.entity.EmailVerification;
 import com.umc.moneyif.domain.auth.entity.VerificationPurpose;
 import com.umc.moneyif.domain.auth.exception.AuthErrorCode;
+import com.umc.moneyif.domain.auth.jwt.JwtProvider;
 import com.umc.moneyif.domain.auth.repository.EmailVerificationRepository;
 import com.umc.moneyif.global.exception.BaseException;
 import java.time.Clock;
@@ -26,6 +27,7 @@ public class EmailVerificationService {
     private final VerificationAttemptRecorder attemptRecorder;
     private final VerificationCompleter completer;
     private final EmailVerificationProperties properties;
+    private final JwtProvider jwtProvider;
     private final Clock clock;
 
     /**
@@ -84,7 +86,9 @@ public class EmailVerificationService {
         if (!completer.complete(id, properties.maxAttempts(), now)) {
             throw whyNotCompleted(id);
         }
-        return new EmailVerificationConfirmResponse(now.plus(properties.verifiedValidity()));
+        // 인증번호를 맞힌 이 요청에만 증명값을 준다. 가입은 이메일이 아니라 이 값으로 확인한다.
+        return new EmailVerificationConfirmResponse(now.plus(properties.verifiedValidity()),
+                jwtProvider.issueVerificationToken(id, properties.verifiedValidity()));
     }
 
     private EmailVerification findLatest(String email) {

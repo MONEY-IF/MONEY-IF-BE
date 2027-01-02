@@ -1,6 +1,7 @@
 package com.umc.moneyif.domain.auth.jwt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -154,5 +155,48 @@ class JwtProviderTest {
         String first = providerAt(NOW).issueAccessToken(MEMBER_ID);
         String second = providerAt(NOW.plusSeconds(1)).issueAccessToken(MEMBER_ID);
         assertNotEquals(first, second);
+    }
+
+    @Test
+    @DisplayName("같은 회원에게 같은 초에 발급해도 토큰이 서로 다르다")
+    void issuesDifferentTokenWithinSameSecond() {
+        // 시각을 고정했으므로 발급 시각과 만료 시각이 완전히 같다. jti가 없으면 두 토큰이 같아져
+        // 리프레시 토큰 해시의 유니크 제약에 걸린다.
+        JwtProvider provider = providerAt(NOW);
+        assertNotEquals(provider.issueRefreshToken(MEMBER_ID), provider.issueRefreshToken(MEMBER_ID));
+        assertNotEquals(provider.issueAccessToken(MEMBER_ID), provider.issueAccessToken(MEMBER_ID));
+    }
+
+    @Test
+    @DisplayName("인증 증명값에서 인증 ID를 꺼낼 수 있다")
+    void readsVerificationIdFromProof() {
+        JwtProvider provider = providerAt(NOW);
+        String proof = provider.issueVerificationToken(7L, Duration.ofMinutes(30));
+        assertEquals(7L, provider.readVerificationId(proof).orElseThrow());
+    }
+
+    @Test
+    @DisplayName("인증 증명값은 로그인 토큰으로 쓸 수 없고, 로그인 토큰은 증명값으로 쓸 수 없다")
+    void keepsProofAndLoginTokensApart() {
+        JwtProvider provider = providerAt(NOW);
+        String proof = provider.issueVerificationToken(MEMBER_ID, Duration.ofMinutes(30));
+
+        BaseException e = assertThrows(BaseException.class,
+                () -> provider.getMemberIdFromAccessToken(proof));
+        assertEquals(AuthErrorCode.TOKEN_TYPE_MISMATCH, e.getBaseResponseCode());
+        assertFalse(provider.readVerificationId(provider.issueAccessToken(MEMBER_ID)).isPresent());
+        assertFalse(provider.readVerificationId(provider.issueRefreshToken(MEMBER_ID)).isPresent());
+    }
+
+    @Test
+    @DisplayName("만료됐거나, 서명이 다르거나, 비어 있는 증명값은 인증 ID 없이 돌려준다")
+    void returnsEmptyForUnusableProof() {
+        String proof = providerAt(NOW).issueVerificationToken(7L, Duration.ofMinutes(30));
+
+        assertFalse(providerAt(NOW.plus(Duration.ofMinutes(31))).readVerificationId(proof).isPresent());
+        assertFalse(providerAt(NOW, SECRET + "-other").readVerificationId(proof).isPresent());
+        for (String bad : new String[]{null, "", "not-a-jwt"}) {
+            assertFalse(providerAt(NOW).readVerificationId(bad).isPresent(), "입력값: " + bad);
+        }
     }
 }

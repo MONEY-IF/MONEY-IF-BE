@@ -139,10 +139,10 @@ class EmailVerificationControllerTest {
     }
 
     @Test
-    @DisplayName("확인에 성공하면 인증이 언제까지 유효한지 알려준다")
+    @DisplayName("확인에 성공하면 인증이 언제까지 유효한지와 가입용 증명값을 알려준다")
     void returnsVerifiedUntilOnConfirm() throws Exception {
-        when(service.confirm(any())).thenReturn(
-                new EmailVerificationConfirmResponse(LocalDateTime.of(2026, 1, 1, 12, 30)));
+        when(service.confirm(any())).thenReturn(new EmailVerificationConfirmResponse(
+                LocalDateTime.of(2026, 1, 1, 12, 30), "proof-token"));
 
         mvc.perform(post(CONFIRM_URL)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -151,7 +151,8 @@ class EmailVerificationControllerTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.isSuccess").value(true))
-                .andExpect(jsonPath("$.data.verifiedUntil").value("2026-01-01T12:30:00"));
+                .andExpect(jsonPath("$.data.verifiedUntil").value("2026-01-01T12:30:00"))
+                .andExpect(jsonPath("$.data.verificationToken").value("proof-token"));
     }
 
     @Test

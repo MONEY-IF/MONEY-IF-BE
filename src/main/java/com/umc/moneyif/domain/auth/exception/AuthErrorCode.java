@@ -4,6 +4,7 @@ import static com.umc.moneyif.global.constant.StaticValue.BAD_REQUEST;
 import static com.umc.moneyif.global.constant.StaticValue.CONFLICT;
 import static com.umc.moneyif.global.constant.StaticValue.TOO_MANY_REQUESTS;
 
+import com.umc.moneyif.domain.member.entity.Provider;
 import com.umc.moneyif.global.response.code.BaseResponseCode;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -34,8 +35,12 @@ public enum AuthErrorCode implements BaseResponseCode {
     SOCIAL_LOGIN_REQUIRED("AUTH_401_6", 401,
             "카카오로 가입한 계정입니다. 카카오 로그인을 이용해주세요."),
 
-    /** 이미 가입에 쓰인 이메일. 카카오로 가입한 이메일도 포함한다. */
+    /** 이미 이메일로 가입된 이메일. */
     EMAIL_ALREADY_REGISTERED("AUTH_409_1", CONFLICT, "이미 가입된 이메일입니다."),
+
+    /** 카카오로 가입된 이메일. 화면에서 카카오 로그인으로 안내하도록 따로 내린다. */
+    EMAIL_REGISTERED_WITH_KAKAO("AUTH_409_2", CONFLICT,
+            "카카오로 가입된 이메일입니다. 카카오 로그인을 이용해주세요."),
 
     /** 발급한 인증번호가 없거나 이미 인증을 마친 경우. */
     VERIFICATION_NOT_FOUND("AUTH_400_1", BAD_REQUEST, "인증번호를 먼저 요청해주세요."),
@@ -49,6 +54,12 @@ public enum AuthErrorCode implements BaseResponseCode {
     VERIFICATION_ATTEMPT_EXCEEDED("AUTH_400_4", BAD_REQUEST,
             "인증번호를 너무 많이 틀렸습니다. 다시 요청해주세요."),
 
+    /** 가입하려는 이메일의 인증을 마치지 않았거나, 인증한 지 30분이 지난 경우. */
+    EMAIL_NOT_VERIFIED("AUTH_400_5", BAD_REQUEST, "이메일 인증을 먼저 완료해주세요."),
+
+    /** 만 14세 이상, 서비스 이용약관, 개인정보 처리방침 중 하나라도 동의하지 않은 경우. */
+    REQUIRED_TERMS_NOT_AGREED("AUTH_400_6", BAD_REQUEST, "필수 약관에 모두 동의해주세요."),
+
     /** data에 남은 초(retryAfterSeconds)를 함께 내려준다. */
     VERIFICATION_RESEND_TOO_SOON("AUTH_429_1", TOO_MANY_REQUESTS,
             "잠시 후 다시 요청해주세요."),
@@ -59,4 +70,12 @@ public enum AuthErrorCode implements BaseResponseCode {
     private final String code;
     private final int httpStatus;
     private final String message;
+
+    /**
+     * 이미 가입된 이메일을 가입 방법에 따라 고른다. 가입과 인증번호 발송이 같이 쓴다.
+     * 화면이 가입 방법별로 다른 문구와 버튼을 보여주기 때문에 구분해서 내린다.
+     */
+    public static AuthErrorCode emailRegistered(Provider provider) {
+        return provider == Provider.KAKAO ? EMAIL_REGISTERED_WITH_KAKAO : EMAIL_ALREADY_REGISTERED;
+    }
 }
