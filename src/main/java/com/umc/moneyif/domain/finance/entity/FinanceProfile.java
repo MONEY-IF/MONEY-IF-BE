@@ -56,4 +56,18 @@ public class FinanceProfile extends BaseEntity {
         // 마지노선을 비우면 0원으로 저장한다.
         this.floorAmount = floorAmount == null ? 0L : floorAmount;
     }
+
+    /** 금액이 같아도 오늘 확인한 잔액이므로 입력일을 함께 바꾼다. */
+    public void updateBalance(long balance, LocalDate enteredOn) {
+        this.balance = balance;
+        this.balanceEnteredOn = enteredOn;
+    }
+
+    public void updateDailyLivingCost(long dailyLivingCost) {
+        this.dailyLivingCost = dailyLivingCost;
+    }
+
+    public void updateFloorAmount(long floorAmount) {
+        this.floorAmount = floorAmount;
+    }
 }
